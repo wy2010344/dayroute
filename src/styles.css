@@ -253,35 +253,220 @@ select {
   background: #2dd4bf;
 }
 
-/* ---------- 主布局：地图优先，面板悬浮可收起 ---------- */
+/* ---------- 主布局：左侧任务列表 + 中间详情面板 + 右侧地图 ---------- */
 .workspace {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
   overflow: hidden;
 }
-.sidebar {
-  position: absolute;
-  z-index: 12;
-  top: 12px;
-  left: 12px;
-  bottom: 12px;
-  width: min(396px, calc(100% - 24px));
+.task-rail {
+  flex: 0 0 clamp(212px, 21vw, 260px);
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--panel-solid);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  border-right: 1px solid var(--border);
   overflow: hidden;
-  transition: transform 0.22s ease, opacity 0.2s ease;
+}
+.task-list-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.task-list-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+.task-list-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.task-list-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.task-list-panel.is-modal .task-list-head {
+  padding: 0 0 8px;
+}
+.task-list-panel.is-modal .task-list {
+  padding: 0;
+  max-height: min(48dvh, 420px);
+}
+.task-list-panel.is-modal .task-item-actions {
+  opacity: 1;
+}
+.task-count {
+  min-width: 19px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--input-bg);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.task-new {
+  height: 29px;
+  padding: 0 9px;
+}
+.task-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 10px 8px;
+  padding: 0 9px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--muted);
+  transition: border-color 0.15s;
+}
+.task-search:focus-within {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.task-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.task-search input::placeholder {
+  color: var(--faint);
+}
+.task-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.task-search-clear {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.task-search-clear:hover {
+  background: var(--card-hover);
+  color: var(--text);
+}
+.task-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.task-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+.task-item:hover {
+  background: var(--card);
+}
+.task-item.is-active {
+  background: var(--accent-soft);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+.task-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 4px 9px 10px;
+  text-align: left;
+}
+.task-item-name {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-item.is-active .task-item-name {
+  color: var(--accent);
+}
+.task-item-meta {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.task-item-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.task-item-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding-right: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.task-item:hover .task-item-actions,
+.task-item:focus-within .task-item-actions,
+.task-item.is-active .task-item-actions {
+  opacity: 1;
+}
+.task-item-actions .icon-btn {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+}
+.task-empty {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.sidebar {
+  flex: 0 0 clamp(320px, 30vw, 388px);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
 }
 .sidebar.is-closed {
-  transform: translateX(calc(-100% - 28px));
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 .panel-reopen {
   position: absolute;
@@ -318,6 +503,9 @@ select {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 190px;
+}
+.mobile-task-bar {
+  display: none;
 }
 .task-bar {
   flex: 0 0 auto;
@@ -1278,8 +1466,8 @@ select {
 
 /* ---------- 地图区 ---------- */
 .map-pane {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   background: #0a1512;
@@ -1837,23 +2025,76 @@ select {
 
 /* ---------- 响应式：移动端地图全屏 + 底部抽屉 ---------- */
 @media (max-width: 900px) {
+  .workspace {
+    display: block;
+  }
+  .task-rail {
+    display: none;
+  }
+  .map-pane {
+    position: absolute;
+    inset: 0;
+  }
   .sidebar {
+    position: absolute;
+    z-index: 12;
     top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: min(68dvh, 620px);
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
+    flex: none;
+    max-height: min(70dvh, 640px);
+    border: none;
+    border-top: 1px solid var(--border);
     border-radius: 18px 18px 0 0;
     padding-bottom: var(--safe-bottom);
     box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.38);
+    transition: transform 0.22s ease;
   }
   .sidebar.is-closed {
+    display: flex;
     transform: translateY(calc(100% + 28px));
     opacity: 1;
+    pointer-events: none;
+  }
+  .mobile-task-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 9px 10px 4px;
+  }
+  .mobile-task-current {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+  }
+  .mobile-task-current svg:first-child {
+    color: var(--accent);
+    flex: 0 0 auto;
+  }
+  .mobile-task-current span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-task-current svg:last-child {
+    color: var(--muted);
+    flex: 0 0 auto;
   }
   .tab-collapse {
     margin-bottom: 0;

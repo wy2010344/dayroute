@@ -34,7 +34,8 @@ import PlacePanel from './components/PlacePanel';
 import PlanPanel from './components/PlanPanel';
 import SettingsModal from './components/SettingsModal';
 import ReplanModal from './components/ReplanModal';
-import TaskBar from './components/TaskBar';
+import TaskListPanel from './components/TaskListPanel';
+import Modal from './components/Modal';
 import {
   BikeIcon,
   CloseIcon,
@@ -42,7 +43,9 @@ import {
   InstallIcon,
   MapPinIcon,
   MoonIcon,
+  PlusIcon,
   RouteIcon,
+  SearchIcon,
   SettingsIcon,
   SunIcon,
   WalkIcon,
@@ -111,6 +114,7 @@ export default function App() {
     if (typeof window === 'undefined') return true;
     return window.innerWidth >= 900;
   });
+  const [taskListOpen, setTaskListOpen] = useState(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
@@ -653,8 +657,8 @@ export default function App() {
       </header>
 
       <div className="workspace">
-        <aside className={`sidebar${panelOpen ? '' : ' is-closed'}`} aria-hidden={!panelOpen}>
-          <TaskBar
+        <aside className="task-rail" aria-label="规划任务列表">
+          <TaskListPanel
             tasks={state.tasks}
             activeTaskId={state.activeTaskId}
             busy={!!busy}
@@ -663,6 +667,39 @@ export default function App() {
             onRename={handleRenameTask}
             onDelete={handleDeleteTask}
           />
+        </aside>
+
+        <aside className={`sidebar${panelOpen ? '' : ' is-closed'}`} aria-hidden={!panelOpen}>
+          <div className="mobile-task-bar">
+            <button
+              type="button"
+              className="mobile-task-current"
+              onClick={() => setTaskListOpen(true)}
+              title="切换、搜索或管理规划任务"
+            >
+              <RouteIcon size={15} />
+              <span>{task.name}</span>
+              <ChevronDownIcon size={15} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTaskListOpen(true)}
+              title="搜索或管理规划任务"
+              aria-label="搜索或管理规划任务"
+            >
+              <SearchIcon size={16} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTaskListOpen(true)}
+              title="新建规划任务"
+              aria-label="新建规划任务"
+            >
+              <PlusIcon size={16} />
+            </button>
+          </div>
           <div className="tabs" role="tablist">
             <button
               role="tab"
@@ -766,6 +803,7 @@ export default function App() {
             >
               <RouteIcon size={16} />
               <span>{task.name}</span>
+              <ChevronDownIcon size={14} />
             </button>
           )}
           <MapView
@@ -846,6 +884,26 @@ export default function App() {
           onClose={() => setModal(null)}
           onConfirm={(opts) => void runReplan(opts)}
         />
+      )}
+
+      {taskListOpen && (
+        <Modal
+          title="规划任务"
+          subtitle="搜索、切换或管理你的规划任务"
+          onClose={() => setTaskListOpen(false)}
+        >
+          <TaskListPanel
+            tasks={state.tasks}
+            activeTaskId={state.activeTaskId}
+            busy={!!busy}
+            onSwitch={handleSwitchTask}
+            onCreate={handleCreateTask}
+            onRename={handleRenameTask}
+            onDelete={handleDeleteTask}
+            onRequestClose={() => setTaskListOpen(false)}
+            hideTitle
+          />
+        </Modal>
       )}
     </div>
   );
