@@ -304,7 +304,7 @@ export class TencentMapAdapter implements MapAdapter {
     });
     this.markerLayer.on('click', (evt: any) => {
       const id = evt?.geometry?.id;
-      if (id && id !== '__hotel__') this.callbacks.onSelectPlace(String(id));
+      if (id && id !== '__hotel__' && id !== '__me__') this.callbacks.onSelectPlace(String(id));
     });
     this.map.on('click', (evt: any) => {
       const ll = readLatLng(evt?.latLng);
@@ -320,7 +320,7 @@ export class TencentMapAdapter implements MapAdapter {
   private redraw(): void {
     const data = this.data;
     if (!data || !this.map || !this.TMap || !this.polylineLayer || !this.markerLayer) return;
-    const { places, plan, selectedPlaceId, hotel, mode } = data;
+    const { places, plan, selectedPlaceId, hotel, mode, myLocation } = data;
     const TMap = this.TMap;
 
     const polyStyles: Record<string, any> = {};
@@ -388,8 +388,22 @@ export class TencentMapAdapter implements MapAdapter {
       addMarker('__hotel__', hotel, '宿', '#f59e0b', {});
     }
 
+    if (myLocation) {
+      addMarker('__me__', myLocation, '我', '#3b82f6', {});
+    }
+
     this.markerLayer.setStyles(markerStyles);
     this.markerLayer.setGeometries(markerGeoms);
+  }
+
+  focus(point: LatLng, zoom = 15): void {
+    if (!this.map || !this.TMap) return;
+    try {
+      this.map.setCenter(new this.TMap.LatLng(point.lat, point.lng));
+      this.map.setZoom(zoom);
+    } catch {
+      /* ignore */
+    }
   }
 
   fit(data: MapUpdateData): void {

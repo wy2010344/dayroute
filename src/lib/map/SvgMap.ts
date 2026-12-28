@@ -68,7 +68,7 @@ export class SvgMapAdapter implements MapAdapter {
 
     const hint = document.createElement('div');
     hint.className = 'svgmap-hint';
-    hint.textContent = '离线估算示意 · 设置中可切换高德 / 百度地图';
+    hint.textContent = '离线估算示意 · 设置中可切换高德 / 百度 / 腾讯地图';
 
     root.append(svg, empty, hint);
     container.append(root);
@@ -115,6 +115,10 @@ export class SvgMapAdapter implements MapAdapter {
       });
     }
     if (!pts.length) {
+      if (data.myLocation) {
+        this.focus(data.myLocation);
+        return;
+      }
       this.redraw();
       return;
     }
@@ -140,6 +144,21 @@ export class SvgMapAdapter implements MapAdapter {
   setTheme(theme: Theme): void {
     this.theme = theme;
     if (this.root) this.root.className = `svgmap theme-${theme}`;
+  }
+
+  focus(point: LatLng): void {
+    this.refLat = point.lat;
+    const [x, y] = this.project(point);
+    const k = 100 * Math.cos((this.refLat * Math.PI) / 180);
+    const w = Math.max(0.035 * k, 2);
+    let aspect = 1.5;
+    if (this.container) {
+      const rect = this.container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) aspect = rect.width / rect.height;
+    }
+    const h = w / aspect;
+    this.view = { x: x - w / 2, y: y - h / 2, w, h };
+    this.redraw();
   }
 
   destroy(): void {
@@ -199,7 +218,7 @@ export class SvgMapAdapter implements MapAdapter {
     this.renderGrid();
 
     const data = this.data;
-    if (!data || (!data.places.length && !data.plan)) {
+    if (!data || (!data.places.length && !data.plan && !data.myLocation)) {
       this.emptyEl.style.display = 'flex';
       return;
     }
@@ -207,7 +226,7 @@ export class SvgMapAdapter implements MapAdapter {
     const routesG = this.routesG!;
     const markersG = this.markersG!;
 
-    const { places, plan, mode, selectedPlaceId, hotel } = data;
+    const { places, plan, mode, selectedPlaceId, hotel, myLocation } = data;
 
     if (plan) {
       plan.days.forEach((day, d) => {
@@ -248,6 +267,28 @@ export class SvgMapAdapter implements MapAdapter {
       const t = svgEl('text', { 'text-anchor': 'middle', dy: '0.35em', fill: '#ffffff', 'font-size': 17, 'font-weight': 700 });
       t.textContent = '宿';
       g.append(t);
+      markersG.appendChild(g);
+    }
+
+    if (myLocation) {
+      const [mx, my] = this.project(myLocation);
+      const g = svgEl('g', {
+        transform: `translate(${mx} ${my}) scale(${scale})`,
+        class: 'svg-marker is-me',
+      });
+      g.appendChild(svgEl('circle', { r: 32, fill: '#3b82f6', 'fill-opacity': 0.2 }));
+      g.appendChild(
+        svgEl('circle', { r: 15, fill: '#3b82f6', stroke: '#ffffff', 'stroke-width': 4 }),
+      );
+      const label = svgEl('text', {
+        y: 48,
+        'text-anchor': 'middle',
+        class: 'svg-marker-label',
+        'font-size': 16,
+        'font-weight': 600,
+      });
+      label.textContent = '当前位置';
+      g.appendChild(label);
       markersG.appendChild(g);
     }
 

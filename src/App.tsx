@@ -5,6 +5,7 @@ import type {
   Place,
   PlanResult,
   PlanSettings,
+  PlanTask,
   ProviderConfig,
   ProviderId,
   Theme,
@@ -16,12 +17,24 @@ import { buildTravelMatrix } from './lib/matrix';
 import { solveRoutes, type DaySpec } from './lib/solver';
 import { emptyDay, mergeReplan, prepareReplan } from './lib/replan';
 import { buildExportJSON, buildICS, downloadText, parseImportedJSON } from './lib/export';
+import { locateCurrentPosition } from './lib/locate';
+import {
+  createTask,
+  freshState,
+  getActiveTask,
+  migrateV1State,
+  newTaskId,
+  normalizeAppState,
+  STATE_KEY_V1,
+  STATE_KEY_V2,
+} from './lib/tasks';
 import { todayISO } from './lib/time';
 import MapView from './components/MapView';
 import PlacePanel from './components/PlacePanel';
 import PlanPanel from './components/PlanPanel';
 import SettingsModal from './components/SettingsModal';
 import ReplanModal from './components/ReplanModal';
+import TaskBar from './components/TaskBar';
 import {
   BikeIcon,
   CloseIcon,
@@ -33,8 +46,6 @@ import {
   SunIcon,
   WalkIcon,
 } from './components/Icons';
-
-const STATE_KEY = 'dayroute.state.v1';
 
 const PROVIDER_LABEL: Record<ProviderId, string> = {
   offline: '离线估算',
@@ -48,37 +59,19 @@ interface Loaded {
   stored: boolean;
 }
 
-function freshState(): AppState {
-  return {
-    version: 1,
-    providerId: 'offline',
-    providerConfig: { amapKey: '', amapSecurityCode: '', baiduAk: '', tencentKey: '' },
-    theme: 'dark',
-    places: samplePlaces(),
-    settings: defaultSettings(),
-    plan: null,
-  };
-}
-
 function loadInitialState(): Loaded {
-  const raw = loadJSON<any>(STATE_KEY, null);
-  if (raw && raw.version === 1 && Array.isArray(raw.places) && raw.settings) {
-    const base = freshState();
-    return {
-      stored: true,
-      state: {
-        ...base,
-        providerId:
-          raw.providerId === 'amap' || raw.providerId === 'baidu' || raw.providerId === 'tencent'
-            ? raw.providerId
-            : 'offline',
-        providerConfig: { ...base.providerConfig, ...(raw.providerConfig ?? {}) },
-        theme: raw.theme === 'light' ? 'light' : 'dark',
-        places: raw.places,
-        settings: { ...base.settings, ...raw.settings },
-        plan: raw.plan ?? null,
-      },
-    };
+  const v2 = normalizeAppState(loadJSON<any>(STATE_KEY_V2, null));
+  if (v2) return { stored: true, state: v2 };
+
+  const migrated = migrateV1State(loadJSON<any>(STATE_KEY_V1, null));
+  if (migrated) {
+    saveJSON(STATE_KEY_V2, migrated);
+    try {
+      localStorage.removeItem(STATE_KEY_V1);
+    } catch {
+      /* ignore */
+    }
+    return { stored: true, state: migrated };
   }
   return { stored: false, state: freshState() };
 }
@@ -97,6 +90,7 @@ export default function App() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const task = getActiveTask(state);
 
   const [tab, setTab] = useState<'places' | 'plan'>(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
@@ -109,13 +103,16 @@ export default function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<{ label: string; done: number; total: number } | null>(null);
   const [fitToken, setFitToken] = useState(0);
+  const [myLocation, setMyLocation] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateToken, setLocateToken] = useState(0);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
 
   // 持久化（防抖）
   useEffect(() => {
-    const t = window.setTimeout(() => saveJSON(STATE_KEY, state), 150);
+    const t = window.setTimeout(() => saveJSON(STATE_KEY_V2, state), 150);
     return () => window.clearTimeout(t);
   }, [state]);
 
@@ -158,63 +155,100 @@ export default function App() {
     }
   }, [state.providerId, state.providerConfig]);
 
+  const updateActiveTask = useCallback((updater: (t: PlanTask) => PlanTask) => {
+    setState((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === s.activeTaskId ? { ...updater(t), updatedAt: Date.now() } : t,
+      ),
+    }));
+  }, []);
+
   const notifyPlanCleared = useCallback(() => {
-    if (stateRef.current.plan) {
+    const active = getActiveTask(stateRef.current);
+    if (active.plan) {
       setNotice({ kind: 'info', text: '行程内容已变化，请重新规划' });
+    }
+  }, []);
+
+  const resetViewState = useCallback(() => {
+    setSelectedPlaceId(null);
+    setPickMode(false);
+    setPickedPoint(null);
+    setFitToken((n) => n + 1);
+  }, []);
+
+  const locate = useCallback(async (silent = false): Promise<LatLng | null> => {
+    setLocating(true);
+    try {
+      const point = await locateCurrentPosition();
+      setMyLocation(point);
+      setLocateToken((n) => n + 1);
+      if (!silent) setNotice({ kind: 'info', text: '已定位到当前位置' });
+      return point;
+    } catch (err) {
+      setNotice({ kind: 'error', text: `定位失败：${(err as Error).message}` });
+      return null;
+    } finally {
+      setLocating(false);
     }
   }, []);
 
   const handleSettingsChange = useCallback(
     (patch: Partial<PlanSettings>) => {
       notifyPlanCleared();
-      setState((s) => ({ ...s, settings: { ...s.settings, ...patch }, plan: null }));
+      updateActiveTask((t) => ({ ...t, settings: { ...t.settings, ...patch }, plan: null }));
     },
-    [notifyPlanCleared],
+    [notifyPlanCleared, updateActiveTask],
   );
 
   const handleAddPlace = useCallback(
     (place: Place) => {
       notifyPlanCleared();
-      setState((s) => ({ ...s, places: [...s.places, place], plan: null }));
+      updateActiveTask((t) => ({ ...t, places: [...t.places, place], plan: null }));
       setSelectedPlaceId(place.id);
       setPickMode(false);
       setFitToken((n) => n + 1);
     },
-    [notifyPlanCleared],
+    [notifyPlanCleared, updateActiveTask],
   );
 
   const handleUpdatePlace = useCallback(
     (place: Place) => {
       notifyPlanCleared();
-      setState((s) => ({ ...s, places: s.places.map((p) => (p.id === place.id ? place : p)), plan: null }));
+      updateActiveTask((t) => ({
+        ...t,
+        places: t.places.map((p) => (p.id === place.id ? place : p)),
+        plan: null,
+      }));
       setSelectedPlaceId(place.id);
       setPickMode(false);
       setFitToken((n) => n + 1);
     },
-    [notifyPlanCleared],
+    [notifyPlanCleared, updateActiveTask],
   );
 
   const handleDeletePlace = useCallback(
     (id: string) => {
       notifyPlanCleared();
-      setState((s) => ({ ...s, places: s.places.filter((p) => p.id !== id), plan: null }));
+      updateActiveTask((t) => ({ ...t, places: t.places.filter((p) => p.id !== id), plan: null }));
       setSelectedPlaceId((cur) => (cur === id ? null : cur));
       setFitToken((n) => n + 1);
     },
-    [notifyPlanCleared],
+    [notifyPlanCleared, updateActiveTask],
   );
 
   const handleLoadSample = useCallback(() => {
-    setState((s) => ({
-      ...s,
+    updateActiveTask((t) => ({
+      ...t,
       places: samplePlaces(),
-      settings: { ...defaultSettings(), startDate: s.settings.startDate || todayISO() },
+      settings: { ...defaultSettings(), startDate: t.settings.startDate || todayISO() },
       plan: null,
     }));
     setSelectedPlaceId(null);
     setFitToken((n) => n + 1);
     setNotice({ kind: 'info', text: '已加载示例行程（杭州两日步行），点击「开始规划」试试' });
-  }, []);
+  }, [updateActiveTask]);
 
   const handlePickPoint = useCallback((p: LatLng) => {
     if (!pickMode) return;
@@ -225,11 +259,12 @@ export default function App() {
   const runPlan = useCallback(async () => {
     if (busyRef.current) return;
     const s = stateRef.current;
-    if (!s.places.length) {
+    const t = getActiveTask(s);
+    if (!t.places.length) {
       setNotice({ kind: 'error', text: '请先添加至少一个地点' });
       return;
     }
-    if (s.settings.dayEndMin <= s.settings.dayStartMin) {
+    if (t.settings.dayEndMin <= t.settings.dayStartMin) {
       setNotice({ kind: 'error', text: '每天结束时间必须晚于开始时间' });
       return;
     }
@@ -239,15 +274,15 @@ export default function App() {
     setBusy({ label: '正在计算路线', done: 0, total: 0 });
     try {
       const service = createGeoService(s.providerId, s.providerConfig);
-      const hotel = s.settings.hotel;
-      const points: LatLng[] = s.places.map((p) => ({ lng: p.lng, lat: p.lat }));
+      const hotel = t.settings.hotel;
+      const points: LatLng[] = t.places.map((p) => ({ lng: p.lng, lat: p.lat }));
       if (hotel) points.push({ lng: hotel.lng, lat: hotel.lat });
 
       const { travel, failed } = await buildTravelMatrix({
         providerId: s.providerId,
         service,
         points,
-        mode: s.settings.mode,
+        mode: t.settings.mode,
         signal: controller.signal,
         onProgress: (done, total) => setBusy({ label: '正在计算路线', done, total }),
       });
@@ -255,27 +290,30 @@ export default function App() {
       setBusy({ label: '正在优化顺序与时间窗', done: 0, total: 0 });
       await new Promise((r) => window.setTimeout(r, 20));
 
-      const daySpecs: DaySpec[] = Array.from({ length: s.settings.days }, () => ({
-        startMin: s.settings.dayStartMin,
-        endMin: s.settings.dayEndMin,
+      const daySpecs: DaySpec[] = Array.from({ length: t.settings.days }, () => ({
+        startMin: t.settings.dayStartMin,
+        endMin: t.settings.dayEndMin,
         start: hotel ? { lng: hotel.lng, lat: hotel.lat } : null,
         end: hotel ? { lng: hotel.lng, lat: hotel.lat } : null,
       }));
       const out = solveRoutes({
-        places: s.places,
+        places: t.places,
         days: daySpecs,
-        mode: s.settings.mode,
+        mode: t.settings.mode,
         travel,
       });
       const plan: PlanResult = {
-        mode: s.settings.mode,
+        mode: t.settings.mode,
         days: out.days,
         unassigned: out.unassigned,
         totalMeters: out.totalMeters,
         totalTravelMin: out.totalTravelMin,
         generatedAt: Date.now(),
       };
-      setState((prev) => ({ ...prev, plan }));
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((x) => (x.id === t.id ? { ...x, plan, updatedAt: Date.now() } : x)),
+      }));
       setTab('plan');
       setFitToken((n) => n + 1);
       if (failed > 0) {
@@ -303,14 +341,15 @@ export default function App() {
     }) => {
       if (busyRef.current) return;
       const s = stateRef.current;
-      if (!s.plan) return;
+      const t = getActiveTask(s);
+      if (!t.plan) return;
       setModal(null);
       busyRef.current = true;
       const controller = new AbortController();
       abortRef.current = controller;
       setBusy({ label: '正在重排剩余行程', done: 0, total: 0 });
       try {
-        const prep = prepareReplan(s.plan, s.places, s.settings, opts);
+        const prep = prepareReplan(t.plan, t.places, t.settings, opts);
         let out;
         let failed = 0;
         if (!prep.remainingPlaces.length) {
@@ -331,7 +370,7 @@ export default function App() {
             providerId: s.providerId,
             service,
             points,
-            mode: s.settings.mode,
+            mode: t.settings.mode,
             signal: controller.signal,
             onProgress: (done, total) => setBusy({ label: '正在重排剩余行程', done, total }),
           });
@@ -341,12 +380,15 @@ export default function App() {
           out = solveRoutes({
             places: prep.remainingPlaces,
             days: prep.daySpecs,
-            mode: s.settings.mode,
+            mode: t.settings.mode,
             travel: matrix.travel,
           });
         }
-        const plan = mergeReplan(prep, out, s.settings);
-        setState((prev) => ({ ...prev, plan }));
+        const plan = mergeReplan(prep, out, t.settings);
+        setState((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((x) => (x.id === t.id ? { ...x, plan, updatedAt: Date.now() } : x)),
+        }));
         setTab('plan');
         setFitToken((n) => n + 1);
         if (failed > 0) {
@@ -371,9 +413,9 @@ export default function App() {
 
   const handleToggleStatus = useCallback(
     (dayIndex: number, stopIndex: number, status: 'pending' | 'done' | 'skipped') => {
-      setState((s) => {
-        if (!s.plan) return s;
-        const days = s.plan.days.map((day, d) =>
+      updateActiveTask((t) => {
+        if (!t.plan) return t;
+        const days = t.plan.days.map((day, d) =>
           d === dayIndex
             ? {
                 ...day,
@@ -381,10 +423,10 @@ export default function App() {
               }
             : day,
         );
-        return { ...s, plan: { ...s.plan, days } };
+        return { ...t, plan: { ...t.plan, days } };
       });
     },
-    [],
+    [updateActiveTask],
   );
 
   const handleSaveSettings = useCallback(
@@ -398,7 +440,7 @@ export default function App() {
         config.tencentKey !== prev.providerConfig.tencentKey;
       const next: AppState = { ...prev, providerId: pid, providerConfig: config };
       setState(next);
-      saveJSON(STATE_KEY, next);
+      saveJSON(STATE_KEY_V2, next);
       setModal(null);
       if (changed) {
         setNotice({ kind: 'info', text: '设置已保存，正在重新加载地图…' });
@@ -414,7 +456,7 @@ export default function App() {
     const prev = stateRef.current;
     const next: AppState = { ...prev, providerId: 'offline' };
     setState(next);
-    saveJSON(STATE_KEY, next);
+    saveJSON(STATE_KEY_V2, next);
     setNotice({ kind: 'info', text: '已切换到离线估算模式' });
   }, []);
 
@@ -424,47 +466,121 @@ export default function App() {
   }, []);
 
   const handleExportJSON = useCallback(() => {
-    const s = stateRef.current;
+    const t = getActiveTask(stateRef.current);
     downloadText(
-      `dayroute-${s.settings.startDate}.json`,
-      buildExportJSON(s.places, s.settings, s.plan),
+      `dayroute-${t.settings.startDate}.json`,
+      buildExportJSON(t.places, t.settings, t.plan, t.name),
       'application/json;charset=utf-8',
     );
-    setNotice({ kind: 'info', text: '已导出方案 JSON（不含地图 Key）' });
+    setNotice({ kind: 'info', text: '已导出当前任务的方案 JSON（不含地图 Key）' });
   }, []);
 
   const handleExportICS = useCallback(() => {
-    const s = stateRef.current;
-    if (!s.plan) return;
+    const t = getActiveTask(stateRef.current);
+    if (!t.plan) return;
     downloadText(
-      `dayroute-${s.settings.startDate}.ics`,
-      buildICS(s.plan, s.places, s.settings),
+      `dayroute-${t.settings.startDate}.ics`,
+      buildICS(t.plan, t.places, t.settings),
       'text/calendar;charset=utf-8',
     );
     setNotice({ kind: 'info', text: '已导出 .ics 日历文件，可导入系统日历获得出发提醒' });
   }, []);
 
-  const handleImportJSON = useCallback((file: File) => {
-    file
-      .text()
-      .then((text) => {
-        const data = parseImportedJSON(text);
-        setState((s) => ({ ...s, places: data.places, settings: data.settings, plan: data.plan }));
-        setSelectedPlaceId(null);
-        setTab(data.plan ? 'plan' : 'places');
-        setFitToken((n) => n + 1);
-        setNotice({ kind: 'info', text: `已导入 ${data.places.length} 个地点` });
-      })
-      .catch((err) => {
-        setNotice({ kind: 'error', text: `导入失败：${(err as Error).message}` });
-      });
-  }, []);
+  const handleImportJSON = useCallback(
+    (file: File) => {
+      file
+        .text()
+        .then((text) => {
+          const data = parseImportedJSON(text);
+          const name = data.name?.trim() || '导入的规划';
+          const now = Date.now();
+          const imported: PlanTask = {
+            id: newTaskId(),
+            name,
+            createdAt: now,
+            updatedAt: now,
+            places: data.places,
+            settings: data.settings,
+            plan: data.plan,
+          };
+          setState((s) => ({ ...s, tasks: [...s.tasks, imported], activeTaskId: imported.id }));
+          resetViewState();
+          setTab(data.plan ? 'plan' : 'places');
+          setNotice({
+            kind: 'info',
+            text: `已导入为新规划任务「${name}」，共 ${data.places.length} 个地点`,
+          });
+        })
+        .catch((err) => {
+          setNotice({ kind: 'error', text: `导入失败：${(err as Error).message}` });
+        });
+    },
+    [resetViewState],
+  );
 
   const handleClearPlan = useCallback(() => {
     if (!window.confirm('确定清空当前方案吗？地点列表会保留。')) return;
-    setState((s) => ({ ...s, plan: null }));
+    updateActiveTask((t) => ({ ...t, plan: null }));
     setNotice({ kind: 'info', text: '已清空方案' });
+  }, [updateActiveTask]);
+
+  const handleSwitchTask = useCallback(
+    (id: string) => {
+      const current = stateRef.current;
+      if (id === current.activeTaskId) return;
+      const target = current.tasks.find((t) => t.id === id);
+      if (!target) return;
+      setState((s) => ({ ...s, activeTaskId: id }));
+      resetViewState();
+      setTab(target.plan ? 'plan' : 'places');
+    },
+    [resetViewState],
+  );
+
+  const handleCreateTask = useCallback(
+    (name: string, withSample: boolean) => {
+      const created = createTask(name, { withSample });
+      setState((s) => ({ ...s, tasks: [...s.tasks, created], activeTaskId: created.id }));
+      resetViewState();
+      setTab('places');
+      setNotice({ kind: 'info', text: `已新建规划任务「${created.name}」` });
+    },
+    [resetViewState],
+  );
+
+  const handleRenameTask = useCallback((id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) => (t.id === id ? { ...t, name: trimmed, updatedAt: Date.now() } : t)),
+    }));
+    setNotice({ kind: 'info', text: `已重命名为「${trimmed}」` });
   }, []);
+
+  const handleDeleteTask = useCallback(
+    (id: string) => {
+      const s = stateRef.current;
+      if (s.tasks.length <= 1) return;
+      const idx = s.tasks.findIndex((t) => t.id === id);
+      if (idx < 0) return;
+      const removed = s.tasks[idx];
+      const remaining = s.tasks.filter((t) => t.id !== id);
+      const nextActive =
+        s.activeTaskId === id ? remaining[Math.min(idx, remaining.length - 1)] : null;
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== id),
+        activeTaskId: nextActive ? nextActive.id : prev.activeTaskId,
+      }));
+      if (nextActive) {
+        resetViewState();
+        setTab(nextActive.plan ? 'plan' : 'places');
+      }
+      setNotice({ kind: 'info', text: `已删除规划任务「${removed.name}」` });
+    },
+    [resetViewState],
+  );
 
   const cancelBusy = useCallback(() => {
     abortRef.current?.abort();
@@ -485,7 +601,7 @@ export default function App() {
     setInstallEvent(null);
   }, [installEvent]);
 
-  const modeLabel = state.settings.mode === 'cycling' ? '骑行' : '步行';
+  const modeLabel = task.settings.mode === 'cycling' ? '骑行' : '步行';
 
   return (
     <div className={`app theme-${state.theme}`}>
@@ -531,6 +647,15 @@ export default function App() {
 
       <div className="workspace">
         <aside className="sidebar">
+          <TaskBar
+            tasks={state.tasks}
+            activeTaskId={state.activeTaskId}
+            busy={!!busy}
+            onSwitch={handleSwitchTask}
+            onCreate={handleCreateTask}
+            onRename={handleRenameTask}
+            onDelete={handleDeleteTask}
+          />
           <div className="tabs" role="tablist">
             <button
               role="tab"
@@ -540,7 +665,7 @@ export default function App() {
             >
               <MapPinIcon size={15} />
               地点与设置
-              <span className="tab-count">{state.places.length}</span>
+              <span className="tab-count">{task.places.length}</span>
             </button>
             <button
               role="tab"
@@ -550,38 +675,38 @@ export default function App() {
             >
               <RouteIcon size={15} />
               行程方案
-              {state.plan && (
+              {task.plan && (
                 <span className="tab-count">
-                  {state.plan.days.reduce((n, d) => n + d.stops.length, 0)}
+                  {task.plan.days.reduce((n, d) => n + d.stops.length, 0)}
                 </span>
               )}
             </button>
           </div>
 
           <div className="mode-ribbon">
-            {state.settings.mode === 'cycling' ? <BikeIcon size={14} /> : <WalkIcon size={14} />}
+            {task.settings.mode === 'cycling' ? <BikeIcon size={14} /> : <WalkIcon size={14} />}
             <span>
-              {modeLabel} · {state.settings.days} 天
+              {modeLabel} · {task.settings.days} 天
             </span>
-            {state.plan && <span className="ribbon-sep">·</span>}
-            {state.plan && (
+            {task.plan && <span className="ribbon-sep">·</span>}
+            {task.plan && (
               <span>
-                {state.plan.days.reduce((n, d) => n + d.stops.length, 0)} 个站点已安排
+                {task.plan.days.reduce((n, d) => n + d.stops.length, 0)} 个站点已安排
               </span>
             )}
           </div>
 
           {tab === 'places' ? (
             <PlacePanel
-              places={state.places}
-              settings={state.settings}
+              places={task.places}
+              settings={task.settings}
               providerId={geo.providerId}
               geo={geo}
               busy={!!busy}
               pickMode={pickMode}
               pickedPoint={pickedPoint}
               selectedPlaceId={selectedPlaceId}
-              hasPlan={!!state.plan}
+              hasPlan={!!task.plan}
               onSettingsChange={handleSettingsChange}
               onAddPlace={handleAddPlace}
               onUpdatePlace={handleUpdatePlace}
@@ -592,14 +717,15 @@ export default function App() {
                 if (on) setTab('places');
               }}
               onPickConsumed={() => setPickedPoint(null)}
+              onLocate={() => locate(true)}
               onPlan={() => void runPlan()}
               onLoadSample={handleLoadSample}
             />
           ) : (
             <PlanPanel
-              plan={state.plan}
-              places={state.places}
-              settings={state.settings}
+              plan={task.plan}
+              places={task.places}
+              settings={task.settings}
               busy={!!busy}
               onOpenReplan={() => setModal('replan')}
               onToggleStatus={handleToggleStatus}
@@ -618,15 +744,19 @@ export default function App() {
             providerId={state.providerId}
             config={state.providerConfig}
             theme={state.theme}
-            places={state.places}
-            plan={state.plan}
+            places={task.places}
+            plan={task.plan}
             selectedPlaceId={selectedPlaceId}
             pickMode={pickMode}
-            hotel={state.settings.hotel}
-            mode={state.settings.mode}
+            hotel={task.settings.hotel}
+            mode={task.settings.mode}
+            myLocation={myLocation}
+            locateToken={locateToken}
+            locating={locating}
             fitToken={fitToken}
             onSelectPlace={setSelectedPlaceId}
             onPickPoint={handlePickPoint}
+            onLocate={() => void locate()}
             onFallback={handleFallbackOffline}
             onOpenSettings={() => setModal('settings')}
           />
@@ -680,11 +810,11 @@ export default function App() {
         />
       )}
 
-      {modal === 'replan' && state.plan && (
+      {modal === 'replan' && task.plan && (
         <ReplanModal
-          plan={state.plan}
-          places={state.places}
-          settings={state.settings}
+          plan={task.plan}
+          places={task.places}
+          settings={task.settings}
           onClose={() => setModal(null)}
           onConfirm={(opts) => void runReplan(opts)}
         />

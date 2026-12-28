@@ -241,7 +241,7 @@ export class AmapMapAdapter implements MapAdapter {
   private redraw(): void {
     const data = this.data;
     if (!data || !this.map || !this.AMap) return;
-    const { places, plan, selectedPlaceId, hotel, mode } = data;
+    const { places, plan, selectedPlaceId, hotel, mode, myLocation } = data;
     const AMap = this.AMap;
     const map = this.map;
     this.clearOverlays();
@@ -301,6 +301,30 @@ export class AmapMapAdapter implements MapAdapter {
       });
       map.add(marker);
       this.overlays.push(marker);
+    }
+
+    if (myLocation) {
+      const el = document.createElement('div');
+      el.className = 'map-pin is-me';
+      el.textContent = '我';
+      el.title = '当前位置';
+      const marker = new AMap.Marker({
+        position: [myLocation.lng, myLocation.lat],
+        content: el,
+        anchor: 'center',
+        zIndex: 260,
+      });
+      map.add(marker);
+      this.overlays.push(marker);
+    }
+  }
+
+  focus(point: LatLng, zoom = 15): void {
+    if (!this.map) return;
+    try {
+      this.map.setZoomAndCenter(zoom, [point.lng, point.lat]);
+    } catch {
+      /* ignore */
     }
   }
 

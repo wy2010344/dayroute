@@ -8,17 +8,24 @@ export interface ExportedData {
   app: 'dayroute';
   version: 1;
   exportedAt: string;
+  name?: string;
   places: Place[];
   settings: PlanSettings;
   plan: PlanResult | null;
 }
 
 /** 导出时绝不包含地图 Key 等敏感配置 */
-export function buildExportJSON(places: Place[], settings: PlanSettings, plan: PlanResult | null): string {
+export function buildExportJSON(
+  places: Place[],
+  settings: PlanSettings,
+  plan: PlanResult | null,
+  name?: string,
+): string {
   const data: ExportedData = {
     app: 'dayroute',
     version: 1,
     exportedAt: new Date().toISOString(),
+    ...(name ? { name } : {}),
     places,
     settings,
     plan,
@@ -128,7 +135,12 @@ function normalizePlan(raw: any, settings: PlanSettings): PlanResult | null {
   };
 }
 
-export function parseImportedJSON(text: string): { places: Place[]; settings: PlanSettings; plan: PlanResult | null } {
+export function parseImportedJSON(text: string): {
+  name?: string;
+  places: Place[];
+  settings: PlanSettings;
+  plan: PlanResult | null;
+} {
   let raw: any;
   try {
     raw = JSON.parse(text);
@@ -142,7 +154,8 @@ export function parseImportedJSON(text: string): { places: Place[]; settings: Pl
   if (!places.length) throw new Error('没有可导入的有效地点');
   const settings = normalizeSettings(raw.settings);
   const plan = normalizePlan(raw.plan, settings);
-  return { places, settings, plan };
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : undefined;
+  return { name, places, settings, plan };
 }
 
 function escapeICS(text: string): string {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Place, PlanSettings, ProviderId, SearchResult } from '../types';
+import type { LatLng, Place, PlanSettings, ProviderId, SearchResult } from '../types';
 import type { GeoService } from '../lib/providers/types';
 import { formatClock, parseClock, todayISO } from '../lib/time';
 import {
@@ -35,6 +35,7 @@ interface PlacePanelProps {
   onSelectPlace: (id: string | null) => void;
   onPickModeChange: (on: boolean) => void;
   onPickConsumed: () => void;
+  onLocate: () => Promise<LatLng | null>;
   onPlan: () => void;
   onLoadSample: () => void;
 }
@@ -85,10 +86,12 @@ export default function PlacePanel(props: PlacePanelProps) {
     onSelectPlace,
     onPickModeChange,
     onPickConsumed,
+    onLocate,
     onPlan,
     onLoadSample,
   } = props;
 
+  const [locating, setLocating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -112,6 +115,19 @@ export default function PlacePanel(props: PlacePanelProps) {
   function patchForm(patch: Partial<FormState>) {
     setForm((f) => ({ ...f, ...patch }));
     setFormError(null);
+  }
+
+  async function fillWithMyLocation() {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const point = await onLocate();
+      if (point) {
+        patchForm({ lng: point.lng.toFixed(6), lat: point.lat.toFixed(6) });
+      }
+    } finally {
+      setLocating(false);
+    }
   }
 
   function resetForm() {
@@ -485,6 +501,16 @@ export default function PlacePanel(props: PlacePanelProps) {
                     onChange={(e) => patchForm({ lat: e.target.value })}
                     disabled={busy}
                   />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => void fillWithMyLocation()}
+                    disabled={busy || locating}
+                    title="使用当前位置填充坐标"
+                  >
+                    <TargetIcon size={14} />
+                    {locating ? '定位中' : '定位'}
+                  </button>
                   <button
                     type="button"
                     className={`btn btn-sm${pickMode ? ' is-active' : ''}`}

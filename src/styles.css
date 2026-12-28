@@ -269,6 +269,63 @@ select {
   border-right: 1px solid var(--border);
   overflow: hidden;
 }
+.task-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.task-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.task-select:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.task-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.task-select:disabled {
+  opacity: 0.6;
+}
+.task-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.task-check input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+.task-delete-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.task-delete-text strong {
+  color: var(--text);
+}
 .tabs {
   flex: 0 0 auto;
   display: flex;
@@ -522,7 +579,7 @@ select {
   gap: 8px;
 }
 .inline-two.with-btn {
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
 }
 .hint {
   margin: 0;
@@ -1279,6 +1336,48 @@ select {
   border-radius: 8px;
   background: #f59e0b;
 }
+.map-pin.is-me {
+  background: #3b82f6;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28), 0 4px 12px rgba(0, 0, 0, 0.4);
+  cursor: default;
+}
+.map-locate {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bar-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.map-locate:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card-hover);
+}
+.map-locate.is-active {
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.55);
+}
+.map-locate.is-loading {
+  opacity: 0.75;
+}
+.map-locate:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 
 /* 离线 SVG 地图 */
 .svgmap {
@@ -1316,6 +1415,10 @@ select {
 }
 .svg-marker.is-muted {
   opacity: 0.72;
+}
+.svg-marker.is-me {
+  pointer-events: none;
+  cursor: default;
 }
 .svg-marker-label {
   fill: var(--map-label);

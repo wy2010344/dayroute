@@ -24,12 +24,15 @@ export interface MapUpdateData {
   pickMode: boolean;
   hotel: { name: string; lng: number; lat: number } | null;
   mode: TravelMode;
+  myLocation: LatLng | null;
 }
 
 export interface MapAdapter {
   mount(container: HTMLElement, callbacks: MapCallbacks, theme: Theme): Promise<void>;
   update(data: MapUpdateData): void;
   fit(data: MapUpdateData): void;
+  /** 将视野移动到指定坐标（定位当前位置时使用） */
+  focus(point: LatLng, zoom?: number): void;
   setTheme(theme: Theme): void;
   destroy(): void;
 }

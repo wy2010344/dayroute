@@ -100,12 +100,22 @@ export interface SearchResult extends LatLng {
   address?: string;
 }
 
-export interface AppState {
-  version: 1;
-  providerId: ProviderId;
-  providerConfig: ProviderConfig;
-  theme: Theme;
+/** 一条独立的规划任务：地点、设置与方案互不影响 */
+export interface PlanTask {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
   places: Place[];
   settings: PlanSettings;
   plan: PlanResult | null;
+}
+
+export interface AppState {
+  version: 2;
+  tasks: PlanTask[];
+  activeTaskId: string;
+  providerId: ProviderId;
+  providerConfig: ProviderConfig;
+  theme: Theme;
 }

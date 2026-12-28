@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LatLng, Place, PlanResult, ProviderConfig, ProviderId, Theme, TravelMode } from '../types';
 import { createMapAdapter, type MapAdapter } from '../lib/providers';
 import type { MapUpdateData } from '../lib/providers/types';
-import { InfoIcon, MapPinIcon } from './Icons';
+import { InfoIcon, LocateIcon, MapPinIcon } from './Icons';
 
 interface MapViewProps {
   providerId: ProviderId;
@@ -14,10 +14,14 @@ interface MapViewProps {
   pickMode: boolean;
   hotel: { name: string; lng: number; lat: number } | null;
   mode: TravelMode;
+  myLocation: LatLng | null;
+  locateToken: number;
+  locating: boolean;
   /** 变化时触发地图自适应视野 */
   fitToken: number;
   onSelectPlace: (id: string) => void;
   onPickPoint: (p: LatLng) => void;
+  onLocate: () => void;
   onFallback: () => void;
   onOpenSettings: () => void;
 }
@@ -33,9 +37,13 @@ export default function MapView(props: MapViewProps) {
     pickMode,
     hotel,
     mode,
+    myLocation,
+    locateToken,
+    locating,
     fitToken,
     onSelectPlace,
     onPickPoint,
+    onLocate,
     onFallback,
     onOpenSettings,
   } = props;
@@ -52,8 +60,9 @@ export default function MapView(props: MapViewProps) {
     pickMode,
     hotel,
     mode,
+    myLocation,
   });
-  dataRef.current = { places, plan, selectedPlaceId, pickMode, hotel, mode };
+  dataRef.current = { places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation };
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,7 +119,7 @@ export default function MapView(props: MapViewProps) {
   // 数据变化时重绘
   useEffect(() => {
     if (ready > 0) adapterRef.current?.update(dataRef.current);
-  }, [places, plan, selectedPlaceId, pickMode, hotel, mode, ready]);
+  }, [places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation, ready]);
 
   // 主题切换
   useEffect(() => {
@@ -123,6 +132,14 @@ export default function MapView(props: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitToken, ready]);
 
+  // 定位后移动视野到当前位置
+  useEffect(() => {
+    if (ready > 0 && locateToken > 0 && dataRef.current.myLocation) {
+      adapterRef.current?.focus(dataRef.current.myLocation, 15);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locateToken, ready]);
+
   return (
     <div className="map-view">
       <div ref={hostRef} className="map-host" />
@@ -132,6 +149,19 @@ export default function MapView(props: MapViewProps) {
           <MapPinIcon size={15} />
           点击地图选择坐标
         </div>
+      )}
+      {!error && (
+        <button
+          type="button"
+          className={`map-locate${myLocation ? ' is-active' : ''}${locating ? ' is-loading' : ''}`}
+          onClick={onLocate}
+          disabled={locating || loading}
+          title={myLocation ? '重新定位当前位置' : '定位当前位置'}
+          aria-label="定位当前位置"
+        >
+          <LocateIcon size={17} />
+          <span>{locating ? '定位中…' : myLocation ? '已定位' : '定位'}</span>
+        </button>
       )}
       {error && (
         <div className="map-error">
