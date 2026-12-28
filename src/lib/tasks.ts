@@ -157,7 +157,7 @@ export function freshState(): AppState {
     activeTaskId: task.id,
     providerId: 'offline',
     providerConfig: defaultProviderConfig(),
-    theme: 'dark',
+    theme: 'light',
   };
 }
 

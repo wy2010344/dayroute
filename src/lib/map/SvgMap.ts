@@ -275,15 +275,15 @@ export class SvgMapAdapter implements MapAdapter {
         class: 'svg-marker is-hotel',
       });
       g.appendChild(
-        svgEl('rect', { x: -16, y: -16, width: 32, height: 32, rx: 6, fill: '#3f6b52', stroke: '#f6efe1', 'stroke-width': 3 }),
+        svgEl('rect', { x: -16, y: -16, width: 32, height: 32, rx: 9, fill: '#5e5ce6', stroke: '#ffffff', 'stroke-width': 3 }),
       );
       const t = svgEl('text', {
         'text-anchor': 'middle',
         dy: '0.35em',
-        fill: '#fff8ec',
+        fill: '#ffffff',
         'font-size': 17,
         'font-weight': 700,
-        'font-family': "'Songti SC', 'Noto Serif SC', Georgia, serif",
+        'font-family': "-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'PingFang SC', sans-serif",
       });
       t.textContent = '宿';
       g.append(t);
@@ -296,9 +296,9 @@ export class SvgMapAdapter implements MapAdapter {
         transform: `translate(${mx} ${my}) scale(${scale})`,
         class: 'svg-marker is-me',
       });
-      g.appendChild(svgEl('circle', { r: 32, fill: '#3b6ea5', 'fill-opacity': 0.22 }));
+      g.appendChild(svgEl('circle', { r: 32, fill: '#007aff', 'fill-opacity': 0.22 }));
       g.appendChild(
-        svgEl('circle', { r: 15, fill: '#3b6ea5', stroke: '#f6efe1', 'stroke-width': 3.5 }),
+        svgEl('circle', { r: 15, fill: '#007aff', stroke: '#ffffff', 'stroke-width': 3.5 }),
       );
       const label = svgEl('text', {
         y: 48,
@@ -330,17 +330,17 @@ export class SvgMapAdapter implements MapAdapter {
         svgEl('circle', {
           r: info.order != null ? 19 : 14,
           fill: info.color,
-          stroke: '#f6efe1',
+          stroke: '#ffffff',
           'stroke-width': 3,
         }),
       );
       const text = svgEl('text', {
         'text-anchor': 'middle',
         dy: '0.35em',
-        fill: '#fff8ec',
+        fill: '#ffffff',
         'font-size': info.order != null ? 19 : 17,
         'font-weight': 700,
-        'font-family': "'Songti SC', 'Noto Serif SC', Georgia, serif",
+        'font-family': "-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'PingFang SC', sans-serif",
       });
       text.textContent = info.order != null ? String(info.order) : info.status === 'skipped' ? '×' : '+';
       g.appendChild(text);

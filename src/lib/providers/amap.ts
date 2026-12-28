@@ -232,7 +232,7 @@ export class AmapMapAdapter implements MapAdapter {
       zoom: 12,
       viewMode: '2D',
       resizeEnable: true,
-      mapStyle: theme === 'dark' ? 'amap://styles/dark' : 'amap://styles/whitesmoke',
+      mapStyle: theme === 'dark' ? 'amap://styles/dark' : 'amap://styles/normal',
     });
     this.map.on('click', (e: any) => {
       if (e?.lnglat) {
@@ -380,7 +380,7 @@ export class AmapMapAdapter implements MapAdapter {
     this.theme = theme;
     if (this.map) {
       try {
-        this.map.setMapStyle(theme === 'dark' ? 'amap://styles/dark' : 'amap://styles/whitesmoke');
+        this.map.setMapStyle(theme === 'dark' ? 'amap://styles/dark' : 'amap://styles/normal');
       } catch {
         /* ignore */
       }

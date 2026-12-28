@@ -129,6 +129,13 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [state]);
 
+  // 同步浏览器状态栏颜色
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', state.theme === 'dark' ? '#0b0b0f' : '#f5f5f7');
+  }, [state.theme]);
+
   // 主题色
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -691,7 +698,7 @@ export default function App() {
             <h1>
               行迹 <span>DayRoute</span>
             </h1>
-            <p>Field Notes · 按天规划 · 时间窗 · 超时重排</p>
+            <p>运动路线 · 时间窗 · 超时重排</p>
           </div>
         </div>
         <div className="topbar-actions">
