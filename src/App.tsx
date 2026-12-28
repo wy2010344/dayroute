@@ -41,6 +41,7 @@ import {
   CloseIcon,
   ChevronDownIcon,
   InstallIcon,
+  ListIcon,
   MapPinIcon,
   MoonIcon,
   PlusIcon,
@@ -115,6 +116,13 @@ export default function App() {
     return window.innerWidth >= 900;
   });
   const [taskListOpen, setTaskListOpen] = useState(false);
+  const [taskRailOpen, setTaskRailOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('dayroute.ui.taskRail') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const [sheetFull, setSheetFull] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const sheetDrag = useRef<{ pointerId: number; startY: number; dy: number; moved: boolean } | null>(null);
@@ -135,6 +143,15 @@ export default function App() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', state.theme === 'dark' ? '#0b0b0f' : '#f5f5f7');
   }, [state.theme]);
+
+  // 记住桌面任务列表展开状态
+  useEffect(() => {
+    try {
+      localStorage.setItem('dayroute.ui.taskRail', taskRailOpen ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [taskRailOpen]);
 
   // 主题色
   useEffect(() => {
@@ -730,16 +747,31 @@ export default function App() {
       </header>
 
       <div className="workspace">
-        <aside className="task-rail" aria-label="规划任务列表">
-          <TaskListPanel
-            tasks={state.tasks}
-            activeTaskId={state.activeTaskId}
-            busy={!!busy}
-            onSwitch={handleSwitchTask}
-            onCreate={handleCreateTask}
-            onRename={handleRenameTask}
-            onDelete={handleDeleteTask}
-          />
+        <aside className={`task-rail${taskRailOpen ? '' : ' is-closed'}`} aria-label="规划任务列表">
+          {taskRailOpen ? (
+            <TaskListPanel
+              tasks={state.tasks}
+              activeTaskId={state.activeTaskId}
+              busy={!!busy}
+              onSwitch={handleSwitchTask}
+              onCreate={handleCreateTask}
+              onRename={handleRenameTask}
+              onDelete={handleDeleteTask}
+              onCollapse={() => setTaskRailOpen(false)}
+            />
+          ) : (
+            <div className="task-rail-mini">
+              <button
+                type="button"
+                className="icon-btn rail-expand"
+                onClick={() => setTaskRailOpen(true)}
+                title="展开任务列表"
+                aria-label="展开任务列表"
+              >
+                <ListIcon size={17} />
+              </button>
+            </div>
+          )}
         </aside>
 
         <aside

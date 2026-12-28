@@ -2871,3 +2871,59 @@ select {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------- 桌面任务列表收起 ---------- */
+.task-list-head {
+  padding: 12px 10px 8px 12px;
+  gap: 6px;
+}
+.task-list-title {
+  gap: 5px;
+}
+.task-list-title > span:first-child {
+  font-size: 16px;
+}
+.task-list-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.task-new {
+  height: 28px;
+  padding: 0 9px;
+  gap: 4px;
+}
+.rail-collapse-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.rail-collapse-btn svg {
+  transform: rotate(90deg);
+}
+.task-rail-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  width: 100%;
+}
+.rail-expand {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.rail-expand:hover {
+  background: rgba(10, 132, 255, 0.24);
+  color: var(--accent);
+}
+@media (min-width: 901px) {
+  .task-rail.is-closed {
+    flex: 0 0 48px;
+    width: 48px;
+  }
+}

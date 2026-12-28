@@ -3,7 +3,15 @@ import type { PlanTask } from '../types';
 import { nextTaskName } from '../lib/tasks';
 import { addDaysISO, formatDateCN } from '../lib/time';
 import Modal from './Modal';
-import { CheckIcon, CloseIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  EditIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from './Icons';
 
 interface TaskListPanelProps {
   tasks: PlanTask[];
@@ -17,6 +25,8 @@ interface TaskListPanelProps {
   onRequestClose?: () => void;
   /** 弹窗中已有外层标题，隐藏面板内标题并始终显示操作按钮 */
   hideTitle?: boolean;
+  /** 桌面端：收起任务列表为窄条 */
+  onCollapse?: () => void;
 }
 
 type Dialog = { mode: 'create' } | { mode: 'rename'; id: string } | { mode: 'delete'; id: string } | null;
@@ -37,6 +47,7 @@ export default function TaskListPanel({
   onDelete,
   onRequestClose,
   hideTitle = false,
+  onCollapse,
 }: TaskListPanelProps) {
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -102,16 +113,29 @@ export default function TaskListPanel({
             <span className="task-count">{tasks.length}</span>
           </div>
         )}
-        <button
-          className="btn btn-primary btn-sm task-new"
-          type="button"
-          onClick={openCreate}
-          disabled={busy}
-          title="新建规划任务"
-        >
-          <PlusIcon size={14} />
-          新建
-        </button>
+        <div className="task-list-head-actions">
+          <button
+            className="btn btn-primary btn-sm task-new"
+            type="button"
+            onClick={openCreate}
+            disabled={busy}
+            title="新建规划任务"
+          >
+            <PlusIcon size={14} />
+            新建
+          </button>
+          {onCollapse && (
+            <button
+              type="button"
+              className="icon-btn rail-collapse-btn"
+              onClick={onCollapse}
+              title="收起任务列表"
+              aria-label="收起任务列表"
+            >
+              <ChevronDownIcon size={15} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="task-search">

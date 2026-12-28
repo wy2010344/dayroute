@@ -26,6 +26,15 @@ function makeIcon(children: ReactNode, viewBox = '0 0 24 24') {
   };
 }
 
+export const ListIcon = makeIcon(
+  <>
+    <path d="M8 6.5h12M8 12h12M8 17.5h12" />
+    <circle cx="4" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+    <circle cx="4" cy="17.5" r="1" fill="currentColor" stroke="none" />
+  </>,
+);
+
 export const WalkIcon = makeIcon(
   <>
     <circle cx="13" cy="4.5" r="1.8" />
