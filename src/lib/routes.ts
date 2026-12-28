@@ -3,15 +3,16 @@
 import type { DayPlan, LatLng, Place, PlanResult, ProviderId, StopVisit, TravelMode } from '../types';
 import { legCache, legKey } from './cache';
 
+/** 户外地图配色：陶土橙 / 松林绿 / 赭石黄 / 岩蓝 / 梅紫 / 橄榄 / 湖青 / 赭褐 */
 export const DAY_COLORS = [
-  '#34d399',
-  '#38bdf8',
-  '#fbbf24',
-  '#a78bfa',
-  '#fb7185',
-  '#fb923c',
-  '#2dd4bf',
-  '#f472b6',
+  '#c8572b',
+  '#3f6b52',
+  '#b07d1f',
+  '#4f6d8f',
+  '#8a4f6d',
+  '#6b7a45',
+  '#2f7a74',
+  '#9c5a34',
 ];
 
 export function dayColor(dayIndex: number): string {
@@ -125,7 +126,7 @@ export function collectMarkers(places: Place[], plan: PlanResult | null): Marker
         const place = byId.get(visit.placeId);
         if (!place) return;
         if (visit.status === 'skipped') {
-          infos.set(place.id, { place, dayIndex: d, order: null, color: '#64748b', status: 'skipped' });
+          infos.set(place.id, { place, dayIndex: d, order: null, color: '#8b8373', status: 'skipped' });
           return;
         }
         infos.set(place.id, {
@@ -144,7 +145,7 @@ export function collectMarkers(places: Place[], plan: PlanResult | null): Marker
         place: p,
         dayIndex: null,
         order: null,
-        color: '#94a3b8',
+        color: '#a99c85',
         status: 'unplanned' as const,
       },
   );

@@ -236,18 +236,31 @@ export class SvgMapAdapter implements MapAdapter {
             .map((p) => this.project(p))
             .map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`)
             .join(' ');
-          const line = svgEl('polyline', {
+          const casing = svgEl('polyline', {
             points,
             fill: 'none',
-            stroke: dayColor(d),
-            'stroke-width': leg.kind === 'return' ? 3 : 5,
-            'stroke-opacity': leg.kind === 'return' ? 0.55 : 0.95,
+            stroke: 'var(--map-route-casing)',
+            'stroke-width': leg.kind === 'return' ? 5 : 8,
+            'stroke-opacity': leg.kind === 'return' ? 0.35 : 0.7,
             'stroke-linecap': 'round',
             'stroke-linejoin': 'round',
             'stroke-dasharray': leg.kind === 'return' ? '7 7' : '',
             'vector-effect': 'non-scaling-stroke',
             class: 'svg-route',
           });
+          const line = svgEl('polyline', {
+            points,
+            fill: 'none',
+            stroke: dayColor(d),
+            'stroke-width': leg.kind === 'return' ? 2.6 : 4.2,
+            'stroke-opacity': leg.kind === 'return' ? 0.65 : 1,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            'stroke-dasharray': leg.kind === 'return' ? '7 7' : '',
+            'vector-effect': 'non-scaling-stroke',
+            class: 'svg-route',
+          });
+          routesG.appendChild(casing);
           routesG.appendChild(line);
         }
       });
@@ -262,9 +275,16 @@ export class SvgMapAdapter implements MapAdapter {
         class: 'svg-marker is-hotel',
       });
       g.appendChild(
-        svgEl('rect', { x: -16, y: -16, width: 32, height: 32, rx: 9, fill: '#f59e0b', stroke: '#ffffff', 'stroke-width': 3 }),
+        svgEl('rect', { x: -16, y: -16, width: 32, height: 32, rx: 6, fill: '#3f6b52', stroke: '#f6efe1', 'stroke-width': 3 }),
       );
-      const t = svgEl('text', { 'text-anchor': 'middle', dy: '0.35em', fill: '#ffffff', 'font-size': 17, 'font-weight': 700 });
+      const t = svgEl('text', {
+        'text-anchor': 'middle',
+        dy: '0.35em',
+        fill: '#fff8ec',
+        'font-size': 17,
+        'font-weight': 700,
+        'font-family': "'Songti SC', 'Noto Serif SC', Georgia, serif",
+      });
       t.textContent = '宿';
       g.append(t);
       markersG.appendChild(g);
@@ -276,9 +296,9 @@ export class SvgMapAdapter implements MapAdapter {
         transform: `translate(${mx} ${my}) scale(${scale})`,
         class: 'svg-marker is-me',
       });
-      g.appendChild(svgEl('circle', { r: 32, fill: '#3b82f6', 'fill-opacity': 0.2 }));
+      g.appendChild(svgEl('circle', { r: 32, fill: '#3b6ea5', 'fill-opacity': 0.22 }));
       g.appendChild(
-        svgEl('circle', { r: 15, fill: '#3b82f6', stroke: '#ffffff', 'stroke-width': 4 }),
+        svgEl('circle', { r: 15, fill: '#3b6ea5', stroke: '#f6efe1', 'stroke-width': 3.5 }),
       );
       const label = svgEl('text', {
         y: 48,
@@ -303,23 +323,24 @@ export class SvgMapAdapter implements MapAdapter {
       });
       if (selected) {
         g.appendChild(
-          svgEl('circle', { r: 27, fill: 'none', stroke: info.color, 'stroke-width': 3, 'stroke-opacity': 0.7 }),
+          svgEl('circle', { r: 28, fill: 'none', stroke: info.color, 'stroke-width': 2.5, 'stroke-opacity': 0.8, 'stroke-dasharray': '4 4' }),
         );
       }
       g.appendChild(
         svgEl('circle', {
           r: info.order != null ? 19 : 14,
           fill: info.color,
-          stroke: '#ffffff',
+          stroke: '#f6efe1',
           'stroke-width': 3,
         }),
       );
       const text = svgEl('text', {
         'text-anchor': 'middle',
         dy: '0.35em',
-        fill: '#ffffff',
+        fill: '#fff8ec',
         'font-size': info.order != null ? 19 : 17,
         'font-weight': 700,
+        'font-family': "'Songti SC', 'Noto Serif SC', Georgia, serif",
       });
       text.textContent = info.order != null ? String(info.order) : info.status === 'skipped' ? '×' : '+';
       g.appendChild(text);

@@ -385,11 +385,11 @@ export class TencentMapAdapter implements MapAdapter {
     }
 
     if (hotel) {
-      addMarker('__hotel__', hotel, '宿', '#f59e0b', {});
+      addMarker('__hotel__', hotel, '宿', '#3f6b52', {});
     }
 
     if (myLocation) {
-      addMarker('__me__', myLocation, '我', '#3b82f6', {});
+      addMarker('__me__', myLocation, '我', '#3b6ea5', {});
     }
 
     this.markerLayer.setStyles(markerStyles);

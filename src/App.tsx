@@ -625,7 +625,7 @@ export default function App() {
             <h1>
               行迹 <span>DayRoute</span>
             </h1>
-            <p>按天规划 · 时间窗 · 超时重排</p>
+            <p>Field Notes · 按天规划 · 时间窗 · 超时重排</p>
           </div>
         </div>
         <div className="topbar-actions">

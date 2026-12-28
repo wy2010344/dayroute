@@ -336,13 +336,13 @@ export class BaiduMapAdapter implements MapAdapter {
     }
 
     if (hotel) {
-      const label = this.makeLabel('宿', { lng: hotel.lng, lat: hotel.lat }, '#f59e0b', false);
+      const label = this.makeLabel('宿', { lng: hotel.lng, lat: hotel.lat }, '#3f6b52', false);
       map.addOverlay(label);
       this.overlays.push(label);
     }
 
     if (myLocation) {
-      const label = this.makeLabel('我', myLocation, '#3b82f6', false);
+      const label = this.makeLabel('我', myLocation, '#3b6ea5', false);
       map.addOverlay(label);
       this.overlays.push(label);
     }
