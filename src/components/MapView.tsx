@@ -105,7 +105,7 @@ export default function MapView(props: MapViewProps) {
       if (adapterRef.current === adapter) adapterRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [providerId, config.amapKey, config.amapSecurityCode, config.baiduAk, reloadKey]);
+  }, [providerId, config.amapKey, config.amapSecurityCode, config.baiduAk, config.tencentKey, reloadKey]);
 
   // 数据变化时重绘
   useEffect(() => {

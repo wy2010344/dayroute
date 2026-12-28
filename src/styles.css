@@ -249,6 +249,9 @@ select {
 .provider-dot.is-baidu {
   background: #818cf8;
 }
+.provider-dot.is-tencent {
+  background: #2dd4bf;
+}
 
 /* ---------- 主布局 ---------- */
 .workspace {

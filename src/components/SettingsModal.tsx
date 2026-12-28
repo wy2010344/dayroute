@@ -27,6 +27,11 @@ const PROVIDERS: Array<{ id: ProviderId; name: string; desc: string }> = [
     name: '百度地图',
     desc: '真实底图 + 步行/骑行路线与时长。需要浏览器端 AK，并在控制台配置 Referer 白名单。',
   },
+  {
+    id: 'tencent',
+    name: '腾讯地图',
+    desc: '真实底图 + 步行/骑行路线与时长。需要开启 WebServiceAPI 的 Key，并配置域名白名单。',
+  },
 ];
 
 export default function SettingsModal({
@@ -40,6 +45,7 @@ export default function SettingsModal({
   const [amapKey, setAmapKey] = useState(config.amapKey);
   const [amapSecurity, setAmapSecurity] = useState(config.amapSecurityCode);
   const [baiduAk, setBaiduAk] = useState(config.baiduAk);
+  const [tencentKey, setTencentKey] = useState(config.tencentKey);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -73,10 +79,15 @@ export default function SettingsModal({
       setError('使用百度地图需要填写浏览器端 AK');
       return;
     }
+    if (pid === 'tencent' && !tencentKey.trim()) {
+      setError('使用腾讯地图需要填写 JS API GL Key');
+      return;
+    }
     onSave(pid, {
       amapKey: amapKey.trim(),
       amapSecurityCode: amapSecurity.trim(),
       baiduAk: baiduAk.trim(),
+      tencentKey: tencentKey.trim(),
     });
   }
 
@@ -198,13 +209,47 @@ export default function SettingsModal({
         </div>
       )}
 
+      {pid === 'tencent' && (
+        <div className="settings-fields">
+          <label className="field">
+            <span className="field-label">腾讯地图 Key（JS API GL）</span>
+            <input
+              type="password"
+              autoComplete="off"
+              value={tencentKey}
+              placeholder="腾讯位置服务控制台 → 应用管理 → Key"
+              onChange={(e) => {
+                setTencentKey(e.target.value);
+                setError(null);
+              }}
+            />
+          </label>
+          <div className="settings-tip">
+            <InfoIcon size={15} />
+            <div>
+              <p>
+                在腾讯位置服务控制台创建 Key，勾选「WebServiceAPI」并在 Key 设置中配置域名白名单：
+                <code>{origin}</code>
+                <button className="link-btn" type="button" onClick={copyOrigin}>
+                  {copied ? '已复制' : '复制'}
+                </button>
+              </p>
+              <p>
+                服务类附加库需要 WebServiceAPI 权限与域名白名单，代码已自动带上 libraries=service。修改后页面会重新加载以切换
+                SDK。
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {pid === 'offline' && (
         <div className="settings-tip">
           <InfoIcon size={15} />
           <div>
             <p>
-              离线估算适合先验证时间窗、多天拆分和超时重排逻辑，也是 GitHub Pages 上的默认模式。配置高德或百度
-              Key 后即可使用真实地图与路线。
+              离线估算适合先验证时间窗、多天拆分和超时重排逻辑，也是 GitHub Pages 上的默认模式。配置高德、百度或腾讯
+              Key 后即可使用真实地图与路线，多家数据源可随时平替切换。
             </p>
           </div>
         </div>

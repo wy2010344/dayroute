@@ -40,6 +40,7 @@ const PROVIDER_LABEL: Record<ProviderId, string> = {
   offline: '离线估算',
   amap: '高德地图',
   baidu: '百度地图',
+  tencent: '腾讯地图',
 };
 
 interface Loaded {
@@ -51,7 +52,7 @@ function freshState(): AppState {
   return {
     version: 1,
     providerId: 'offline',
-    providerConfig: { amapKey: '', amapSecurityCode: '', baiduAk: '' },
+    providerConfig: { amapKey: '', amapSecurityCode: '', baiduAk: '', tencentKey: '' },
     theme: 'dark',
     places: samplePlaces(),
     settings: defaultSettings(),
@@ -67,7 +68,10 @@ function loadInitialState(): Loaded {
       stored: true,
       state: {
         ...base,
-        providerId: raw.providerId === 'amap' || raw.providerId === 'baidu' ? raw.providerId : 'offline',
+        providerId:
+          raw.providerId === 'amap' || raw.providerId === 'baidu' || raw.providerId === 'tencent'
+            ? raw.providerId
+            : 'offline',
         providerConfig: { ...base.providerConfig, ...(raw.providerConfig ?? {}) },
         theme: raw.theme === 'light' ? 'light' : 'dark',
         places: raw.places,
@@ -390,7 +394,8 @@ export default function App() {
         pid !== prev.providerId ||
         config.amapKey !== prev.providerConfig.amapKey ||
         config.amapSecurityCode !== prev.providerConfig.amapSecurityCode ||
-        config.baiduAk !== prev.providerConfig.baiduAk;
+        config.baiduAk !== prev.providerConfig.baiduAk ||
+        config.tencentKey !== prev.providerConfig.tencentKey;
       const next: AppState = { ...prev, providerId: pid, providerConfig: config };
       setState(next);
       saveJSON(STATE_KEY, next);

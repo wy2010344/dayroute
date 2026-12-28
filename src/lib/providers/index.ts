@@ -5,6 +5,7 @@ import { SvgMapAdapter } from '../map/SvgMap';
 import { AmapGeo, AmapMapAdapter } from './amap';
 import { BaiduGeo, BaiduMapAdapter } from './baidu';
 import { OfflineGeo } from './offline';
+import { TencentGeo, TencentMapAdapter } from './tencent';
 import type { GeoService, MapAdapter } from './types';
 
 export function createGeoService(providerId: ProviderId, config: ProviderConfig): GeoService {
@@ -17,6 +18,11 @@ export function createGeoService(providerId: ProviderId, config: ProviderConfig)
     const ak = config.baiduAk.trim();
     if (!ak) throw new Error('请先在设置中填写百度地图 AK');
     return new BaiduGeo(ak);
+  }
+  if (providerId === 'tencent') {
+    const key = config.tencentKey.trim();
+    if (!key) throw new Error('请先在设置中填写腾讯地图 Key');
+    return new TencentGeo(key);
   }
   return new OfflineGeo();
 }
@@ -31,6 +37,11 @@ export function createMapAdapter(providerId: ProviderId, config: ProviderConfig)
     const ak = config.baiduAk.trim();
     if (!ak) throw new Error('请先在设置中填写百度地图 AK');
     return new BaiduMapAdapter(ak);
+  }
+  if (providerId === 'tencent') {
+    const key = config.tencentKey.trim();
+    if (!key) throw new Error('请先在设置中填写腾讯地图 Key');
+    return new TencentMapAdapter(key);
   }
   return new SvgMapAdapter();
 }

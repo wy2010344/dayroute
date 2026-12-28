@@ -2,7 +2,7 @@
 
 export type TravelMode = 'walking' | 'cycling';
 
-export type ProviderId = 'offline' | 'amap' | 'baidu';
+export type ProviderId = 'offline' | 'amap' | 'baidu' | 'tencent';
 
 export type Theme = 'dark' | 'light';
 
@@ -31,6 +31,7 @@ export interface ProviderConfig {
   amapKey: string;
   amapSecurityCode: string;
   baiduAk: string;
+  tencentKey: string;
 }
 
 export interface PlanSettings {

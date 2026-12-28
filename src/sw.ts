@@ -30,17 +30,18 @@ registerRoute(
   ),
 );
 
-// 高德/百度地图 SDK 脚本：网络优先并缓存，离线时可继续打开已缓存版本
+// 高德/百度/腾讯地图 SDK 脚本：网络优先并缓存，离线时可继续打开已缓存版本
 registerRoute(
   ({ url }) =>
-    /(^|\.)(webapi\.amap\.com|api\.map\.baidu\.com)$/i.test(url.hostname) && url.pathname.endsWith('.js'),
+    /(^|\.)(webapi\.amap\.com|api\.map\.baidu\.com|map\.qq\.com|mapapi\.qq\.com)$/i.test(url.hostname) &&
+    (url.pathname.endsWith('.js') || /\/(maps|api|api\/gljs)$/i.test(url.pathname)),
   new NetworkFirst({ cacheName: 'dayroute-sdk', networkTimeoutSeconds: 6 }),
 );
 
 // 地图瓦片：缓存优先，限制数量避免占满空间
 registerRoute(
   ({ url }) =>
-    /(^|\.)(autonavi\.com|bdimg\.com)$/i.test(url.hostname) &&
+    /(^|\.)(autonavi\.com|bdimg\.com|gtimg\.com|map\.qq\.com)$/i.test(url.hostname) &&
     /\.(png|jpg|jpeg|webp|pbf)$/i.test(url.pathname),
   new CacheFirst({
     cacheName: 'dayroute-tiles',
