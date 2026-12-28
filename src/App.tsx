@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type {
   AppState,
   LatLng,
@@ -115,6 +115,10 @@ export default function App() {
     return window.innerWidth >= 900;
   });
   const [taskListOpen, setTaskListOpen] = useState(false);
+  const [sheetFull, setSheetFull] = useState(false);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const sheetDrag = useRef<{ pointerId: number; startY: number; dy: number; moved: boolean } | null>(null);
+  const sheetDragMoved = useRef(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
@@ -325,7 +329,10 @@ export default function App() {
       }));
       setTab('plan');
       setFitToken((n) => n + 1);
-      if (window.innerWidth < 900) setPanelOpen(false);
+      if (window.innerWidth < 900) {
+        setPanelOpen(false);
+        setSheetFull(false);
+      }
       if (failed > 0) {
         setNotice({ kind: 'info', text: `有 ${failed} 段路线请求失败，已用离线估算替代` });
       } else if (out.unassigned.length > 0) {
@@ -401,7 +408,10 @@ export default function App() {
         }));
         setTab('plan');
         setFitToken((n) => n + 1);
-        if (window.innerWidth < 900) setPanelOpen(false);
+        if (window.innerWidth < 900) {
+          setPanelOpen(false);
+          setSheetFull(false);
+        }
         if (failed > 0) {
           setNotice({ kind: 'info', text: `有 ${failed} 段路线请求失败，已用离线估算替代` });
         } else if (out.unassigned.length > 0) {
@@ -593,6 +603,62 @@ export default function App() {
     [resetViewState],
   );
 
+  // 移动端底部抽屉：上拉全屏 / 下拉半屏 / 再下拉收起
+  const onSheetPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    sheetDrag.current = { pointerId: e.pointerId, startY: e.clientY, dy: 0, moved: false };
+    sheetDragMoved.current = false;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    sidebarRef.current?.classList.add('is-dragging');
+  }, []);
+
+  const onSheetPointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = sheetDrag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dy = e.clientY - d.startY;
+    d.dy = dy;
+    if (Math.abs(dy) > 6) {
+      d.moved = true;
+      sheetDragMoved.current = true;
+    }
+    const el = sidebarRef.current;
+    if (el) {
+      const clamped = dy < 0 ? Math.max(dy, -36) : dy;
+      el.style.transform = `translateY(${clamped}px)`;
+    }
+  }, []);
+
+  const onSheetPointerEnd = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const d = sheetDrag.current;
+      if (!d || d.pointerId !== e.pointerId) return;
+      sheetDrag.current = null;
+      const el = sidebarRef.current;
+      if (el) {
+        el.style.transform = '';
+        el.classList.remove('is-dragging');
+      }
+      if (!d.moved) return;
+      const dy = d.dy;
+      if (dy <= -36) {
+        setSheetFull(true);
+      } else if (dy >= 90) {
+        setPanelOpen(false);
+        setSheetFull(false);
+      } else if (dy >= 36) {
+        if (sheetFull) setSheetFull(false);
+        else {
+          setPanelOpen(false);
+          setSheetFull(false);
+        }
+      }
+    },
+    [sheetFull],
+  );
+
   const cancelBusy = useCallback(() => {
     abortRef.current?.abort();
   }, []);
@@ -669,7 +735,33 @@ export default function App() {
           />
         </aside>
 
-        <aside className={`sidebar${panelOpen ? '' : ' is-closed'}`} aria-hidden={!panelOpen}>
+        <aside
+          ref={sidebarRef}
+          className={`sidebar${panelOpen ? '' : ' is-closed'}${panelOpen && sheetFull ? ' is-full' : ''}`}
+          aria-hidden={!panelOpen}
+        >
+          <div
+            className="sheet-grabber"
+            role="button"
+            tabIndex={0}
+            aria-label={sheetFull ? '下拉收起到半屏' : '上拉展开到全屏'}
+            title={sheetFull ? '下拉收起到半屏' : '上拉展开到全屏'}
+            onPointerDown={onSheetPointerDown}
+            onPointerMove={onSheetPointerMove}
+            onPointerUp={onSheetPointerEnd}
+            onPointerCancel={onSheetPointerEnd}
+            onClick={() => {
+              if (!sheetDragMoved.current) setSheetFull((f) => !f);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSheetFull((f) => !f);
+              }
+            }}
+          >
+            <span />
+          </div>
           <div className="mobile-task-bar">
             <button
               type="button"
@@ -728,7 +820,10 @@ export default function App() {
             <button
               type="button"
               className="icon-btn tab-collapse"
-              onClick={() => setPanelOpen(false)}
+              onClick={() => {
+                setPanelOpen(false);
+                setSheetFull(false);
+              }}
               title="收起面板，只看地图"
               aria-label="收起面板，只看地图"
             >
@@ -797,7 +892,10 @@ export default function App() {
             <button
               type="button"
               className="panel-reopen"
-              onClick={() => setPanelOpen(true)}
+              onClick={() => {
+                setSheetFull(false);
+                setPanelOpen(true);
+              }}
               title="打开行程面板"
               aria-label="打开行程面板"
             >

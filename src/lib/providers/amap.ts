@@ -271,11 +271,25 @@ export class AmapMapAdapter implements MapAdapter {
       plan.days.forEach((day, d) => {
         for (const leg of buildDayLegs(day, places, mode, 'amap')) {
           if (leg.path.length < 2) continue;
+          const path = leg.path.map((p) => [p.lng, p.lat]);
+          // 暖白描边，让路线在深色底图上更清晰
+          const casing = new AMap.Polyline({
+            path,
+            strokeColor: '#f6efe1',
+            strokeWeight: leg.kind === 'return' ? 5.5 : 8.5,
+            strokeOpacity: leg.kind === 'return' ? 0.28 : 0.55,
+            strokeStyle: leg.kind === 'return' ? 'dashed' : 'solid',
+            lineJoin: 'round',
+            lineCap: 'round',
+            zIndex: 40 + d,
+          });
+          map.add(casing);
+          this.overlays.push(casing);
           const line = new AMap.Polyline({
-            path: leg.path.map((p) => [p.lng, p.lat]),
+            path,
             strokeColor: dayColor(d),
-            strokeWeight: leg.kind === 'return' ? 3 : 5,
-            strokeOpacity: leg.kind === 'return' ? 0.55 : 0.9,
+            strokeWeight: leg.kind === 'return' ? 2.8 : 4.5,
+            strokeOpacity: leg.kind === 'return' ? 0.65 : 0.95,
             strokeStyle: leg.kind === 'return' ? 'dashed' : 'solid',
             lineJoin: 'round',
             lineCap: 'round',

@@ -25,6 +25,7 @@ import {
   TrashIcon,
   UploadIcon,
 } from './Icons';
+import ContourArt from './ContourArt';
 
 interface PlanPanelProps {
   plan: PlanResult | null;
@@ -89,13 +90,22 @@ export default function PlanPanel(props: PlanPanelProps) {
     return (
       <div className="panel-scroll">
         <div className="empty-state">
-          <div className="empty-icon">
-            <RouteIcon size={30} />
-          </div>
+          <ContourArt />
           <h3>还没有规划方案</h3>
           <p>
             在「地点」里添加想去的地方，设置最早/最晚到达时间和停留时长，点击开始规划，就会按天排出顺序与时刻表。
           </p>
+          <div className="empty-steps">
+            <span>
+              <b>1</b> 添加地点与时间窗
+            </span>
+            <span>
+              <b>2</b> 选择步行 / 骑行与天数
+            </span>
+            <span>
+              <b>3</b> 开始规划，超时后一键重排
+            </span>
+          </div>
           <button className="btn btn-primary" onClick={onGoPlaces} disabled={busy}>
             <MapPinIcon size={15} />
             去添加地点
