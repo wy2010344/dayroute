@@ -85,7 +85,7 @@ function readLatLng(loc: any): LatLng | null {
 
 export class TencentGeo implements GeoService {
   readonly providerId = 'tencent' as const;
-  private queue = new RequestQueue(2, 120);
+  private queue = new RequestQueue(1, 300);
 
   constructor(private readonly key: string) {}
 

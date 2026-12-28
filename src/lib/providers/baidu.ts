@@ -53,7 +53,7 @@ function toBdPoint(B: any, p: LatLng): any {
 
 export class BaiduGeo implements GeoService {
   readonly providerId = 'baidu' as const;
-  private queue = new RequestQueue(2, 120);
+  private queue = new RequestQueue(1, 220);
 
   constructor(private readonly ak: string) {}
 

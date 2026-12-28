@@ -253,21 +253,71 @@ select {
   background: #2dd4bf;
 }
 
-/* ---------- 主布局 ---------- */
+/* ---------- 主布局：地图优先，面板悬浮可收起 ---------- */
 .workspace {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 404px minmax(0, 1fr);
+  overflow: hidden;
 }
 .sidebar {
+  position: absolute;
+  z-index: 12;
+  top: 12px;
+  left: 12px;
+  bottom: 12px;
+  width: min(396px, calc(100% - 24px));
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--panel-solid);
-  border-right: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   overflow: hidden;
+  transition: transform 0.22s ease, opacity 0.2s ease;
+}
+.sidebar.is-closed {
+  transform: translateX(calc(-100% - 28px));
+  opacity: 0;
+  pointer-events: none;
+}
+.panel-reopen {
+  position: absolute;
+  z-index: 14;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  max-width: calc(100% - 24px);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bar-bg);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.panel-reopen:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card-hover);
+}
+.panel-reopen svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.panel-reopen span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 190px;
 }
 .task-bar {
   flex: 0 0 auto;
@@ -366,6 +416,16 @@ select {
   font-size: 10.5px;
   line-height: 1.5;
   text-align: center;
+}
+.tab-collapse {
+  align-self: center;
+  margin-bottom: 3px;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+}
+.tab-collapse svg {
+  transform: rotate(90deg);
 }
 .mode-ribbon {
   flex: 0 0 auto;
@@ -1218,7 +1278,8 @@ select {
 
 /* ---------- 地图区 ---------- */
 .map-pane {
-  position: relative;
+  position: absolute;
+  inset: 0;
   min-width: 0;
   min-height: 0;
   background: #0a1512;
@@ -1774,20 +1835,61 @@ select {
   transition: width 0.2s ease;
 }
 
-/* ---------- 响应式 ---------- */
+/* ---------- 响应式：移动端地图全屏 + 底部抽屉 ---------- */
 @media (max-width: 900px) {
-  .workspace {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-  .map-pane {
-    flex: 0 0 40dvh;
-    min-height: 230px;
-    border-bottom: 1px solid var(--border);
-  }
   .sidebar {
-    flex: 1 1 auto;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: min(68dvh, 620px);
+    border-left: none;
     border-right: none;
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: var(--safe-bottom);
+    box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.38);
+  }
+  .sidebar.is-closed {
+    transform: translateY(calc(100% + 28px));
+    opacity: 1;
+  }
+  .tab-collapse {
+    margin-bottom: 0;
+  }
+  .tab-collapse svg {
+    transform: none;
+  }
+  .panel-reopen {
+    top: auto;
+    bottom: calc(16px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    height: 42px;
+    padding: 0 18px;
+    font-size: 13px;
+  }
+  .panel-reopen span {
+    max-width: 210px;
+  }
+  .map-locate {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+  }
+  .svgmap-hint {
+    top: 12px;
+    left: 12px;
+    bottom: auto;
+    max-width: calc(100% - 130px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .map-error {
+    align-items: flex-start;
+    padding-top: 16dvh;
   }
   .topbar {
     height: calc(52px + var(--safe-top));

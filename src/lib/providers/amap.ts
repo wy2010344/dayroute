@@ -61,7 +61,8 @@ function parseLngLats(path: any[]): LatLng[] {
 
 export class AmapGeo implements GeoService {
   readonly providerId = 'amap' as const;
-  private queue = new RequestQueue(2, 100);
+  // 个人 Key 的 Web 服务 QPS 较低，串行 + 间隔发送避免触发限流
+  private queue = new RequestQueue(1, 350);
 
   constructor(
     private readonly key: string,
@@ -139,45 +140,65 @@ export class AmapGeo implements GeoService {
 
   getLeg(from: LatLng, to: LatLng, mode: TravelMode): Promise<LegResult> {
     return this.queue.run(async () => {
-      const AMap = await this.sdk();
-      return new Promise<LegResult>((resolve, reject) => {
-        const Ctor = mode === 'walking' ? AMap.Walking : AMap.Riding;
-        if (!Ctor) {
-          reject(new Error(mode === 'walking' ? '高德步行规划插件未加载' : '高德骑行规划插件未加载'));
+      let lastErr: unknown;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await this.requestLeg(from, to, mode);
+        } catch (err) {
+          lastErr = err;
+          const msg = err instanceof Error ? err.message : String(err);
+          const retryable = /QPS|LIMIT|EXCEED|TIMEOUT|超时|繁忙|频繁|TOO_MANY/i.test(msg);
+          if (!retryable || attempt === 2) break;
+          await new Promise((r) => window.setTimeout(r, 700 * (attempt + 1)));
+        }
+      }
+      throw lastErr;
+    });
+  }
+
+  private async requestLeg(from: LatLng, to: LatLng, mode: TravelMode): Promise<LegResult> {
+    const AMap = await this.sdk();
+    return new Promise<LegResult>((resolve, reject) => {
+      const Ctor = mode === 'walking' ? AMap.Walking : AMap.Riding;
+      if (!Ctor) {
+        reject(new Error(mode === 'walking' ? '高德步行规划插件未加载' : '高德骑行规划插件未加载'));
+        return;
+      }
+      const router = new Ctor({});
+      const start = new AMap.LngLat(from.lng, from.lat);
+      const end = new AMap.LngLat(to.lng, to.lat);
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('高德路线请求超时'));
+        }
+      }, 15000);
+      router.search(start, end, (status: string, result: any) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        if (status !== 'complete') {
+          const info =
+            typeof result === 'string'
+              ? result
+              : String(result?.info ?? result?.message ?? '高德路线规划失败');
+          reject(new Error(info));
           return;
         }
-        const router = new Ctor({});
-        const start = new AMap.LngLat(from.lng, from.lat);
-        const end = new AMap.LngLat(to.lng, to.lat);
-        let settled = false;
-        const timer = window.setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            reject(new Error('高德路线请求超时'));
-          }
-        }, 15000);
-        router.search(start, end, (status: string, result: any) => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timer);
-          if (status !== 'complete') {
-            reject(new Error(typeof result === 'string' ? result : '高德路线规划失败'));
-            return;
-          }
-          const route = result?.routes?.[0];
-          if (!route) {
-            reject(new Error('高德未返回可用路线'));
-            return;
-          }
-          const steps = route.steps ?? route.rides ?? [];
-          let path: LatLng[] = [];
-          for (const step of steps) path = path.concat(parseLngLats(step.path ?? []));
-          if (!path.length) path = [from, to];
-          resolve({
-            distanceMeters: Number(route.distance) || 0,
-            durationSeconds: Number(route.time) || 0,
-            path,
-          });
+        const route = result?.routes?.[0];
+        if (!route) {
+          reject(new Error('高德未返回可用路线'));
+          return;
+        }
+        const steps = route.steps ?? route.rides ?? [];
+        let path: LatLng[] = [];
+        for (const step of steps) path = path.concat(parseLngLats(step.path ?? []));
+        if (!path.length) path = [from, to];
+        resolve({
+          distanceMeters: Number(route.distance) || 0,
+          durationSeconds: Number(route.time) || 0,
+          path,
         });
       });
     });

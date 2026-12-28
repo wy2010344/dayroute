@@ -38,6 +38,7 @@ import TaskBar from './components/TaskBar';
 import {
   BikeIcon,
   CloseIcon,
+  ChevronDownIcon,
   InstallIcon,
   MapPinIcon,
   MoonIcon,
@@ -106,6 +107,10 @@ export default function App() {
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateToken, setLocateToken] = useState(0);
+  const [panelOpen, setPanelOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.innerWidth >= 900;
+  });
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
@@ -316,6 +321,7 @@ export default function App() {
       }));
       setTab('plan');
       setFitToken((n) => n + 1);
+      if (window.innerWidth < 900) setPanelOpen(false);
       if (failed > 0) {
         setNotice({ kind: 'info', text: `有 ${failed} 段路线请求失败，已用离线估算替代` });
       } else if (out.unassigned.length > 0) {
@@ -391,6 +397,7 @@ export default function App() {
         }));
         setTab('plan');
         setFitToken((n) => n + 1);
+        if (window.innerWidth < 900) setPanelOpen(false);
         if (failed > 0) {
           setNotice({ kind: 'info', text: `有 ${failed} 段路线请求失败，已用离线估算替代` });
         } else if (out.unassigned.length > 0) {
@@ -646,7 +653,7 @@ export default function App() {
       </header>
 
       <div className="workspace">
-        <aside className="sidebar">
+        <aside className={`sidebar${panelOpen ? '' : ' is-closed'}`} aria-hidden={!panelOpen}>
           <TaskBar
             tasks={state.tasks}
             activeTaskId={state.activeTaskId}
@@ -680,6 +687,15 @@ export default function App() {
                   {task.plan.days.reduce((n, d) => n + d.stops.length, 0)}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              className="icon-btn tab-collapse"
+              onClick={() => setPanelOpen(false)}
+              title="收起面板，只看地图"
+              aria-label="收起面板，只看地图"
+            >
+              <ChevronDownIcon size={16} />
             </button>
           </div>
 
@@ -740,6 +756,18 @@ export default function App() {
         </aside>
 
         <main className="map-pane">
+          {!panelOpen && (
+            <button
+              type="button"
+              className="panel-reopen"
+              onClick={() => setPanelOpen(true)}
+              title="打开行程面板"
+              aria-label="打开行程面板"
+            >
+              <RouteIcon size={16} />
+              <span>{task.name}</span>
+            </button>
+          )}
           <MapView
             providerId={state.providerId}
             config={state.providerConfig}
