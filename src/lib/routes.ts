@@ -2,6 +2,7 @@
 
 import type { DayPlan, LatLng, Place, PlanResult, ProviderId, StopVisit, TravelMode } from '../types';
 import { legCache, legKey } from './cache';
+import { isPlaceEnabled } from './places';
 
 /** Apple 系统活力配色：蓝 / 橙 / 绿 / 粉 / 紫 / 青 / 靛 / 珊瑚 */
 export const DAY_COLORS = [
@@ -117,10 +118,11 @@ export interface MarkerInfo {
 /** 地图标记信息：已安排的点显示天数配色与序号，未安排的点为灰色 */
 export function collectMarkers(places: Place[], plan: PlanResult | null): MarkerInfo[] {
   const infos = new Map<string, MarkerInfo>();
+  const visible = places.filter(isPlaceEnabled);
   if (plan) {
-    const byId = new Map(places.map((p) => [p.id, p]));
+    const byId = new Map(visible.map((p) => [p.id, p]));
     plan.days.forEach((day, d) => {
-      const active = activeStopsOfDay(day, places);
+      const active = activeStopsOfDay(day, visible);
       const orderById = new Map(active.map((a) => [a.visit.placeId, a.order]));
       day.stops.forEach((visit) => {
         const place = byId.get(visit.placeId);
@@ -139,7 +141,7 @@ export function collectMarkers(places: Place[], plan: PlanResult | null): Marker
       });
     });
   }
-  return places.map(
+  return visible.map(
     (p) =>
       infos.get(p.id) ?? {
         place: p,

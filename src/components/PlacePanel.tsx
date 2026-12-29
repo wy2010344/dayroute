@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LatLng, Place, PlanSettings, ProviderId, SearchResult } from '../types';
 import type { GeoService } from '../lib/providers/types';
 import { formatClock, parseClock, todayISO } from '../lib/time';
+import { isPlaceEnabled } from '../lib/places';
 import {
   BikeIcon,
   CalendarIcon,
@@ -9,6 +10,8 @@ import {
   ClockIcon,
   CloseIcon,
   EditIcon,
+  EyeIcon,
+  EyeOffIcon,
   LocateIcon,
   MapPinIcon,
   PlusIcon,
@@ -33,6 +36,8 @@ interface PlacePanelProps {
   onAddPlace: (place: Place) => void;
   onUpdatePlace: (place: Place) => void;
   onDeletePlace: (id: string) => void;
+  onTogglePlace: (id: string) => void;
+  onShowAllPlaces: () => void;
   onSelectPlace: (id: string | null) => void;
   onPickModeChange: (on: boolean) => void;
   onDraftPointChange: (p: { lng: number; lat: number; label?: string } | null) => void;
@@ -85,6 +90,8 @@ export default function PlacePanel(props: PlacePanelProps) {
     onAddPlace,
     onUpdatePlace,
     onDeletePlace,
+    onTogglePlace,
+    onShowAllPlaces,
     onSelectPlace,
     onPickModeChange,
     onDraftPointChange,
@@ -270,6 +277,7 @@ export default function PlacePanel(props: PlacePanelProps) {
       earliestMin: earliest,
       latestMin: latest,
       required: form.required,
+      enabled: editingId ? places.find((p) => p.id === editingId)?.enabled !== false : true,
       note: form.note.trim() || undefined,
     };
     if (editingId) onUpdatePlace(place);
@@ -277,6 +285,8 @@ export default function PlacePanel(props: PlacePanelProps) {
     resetForm();
   }
 
+  const hiddenCount = places.filter((p) => !isPlaceEnabled(p)).length;
+  const visibleCount = places.length - hiddenCount;
   const hotel = settings.hotel;
   const setHotel = (patch: Partial<NonNullable<PlanSettings['hotel']>>) => {
     if (!hotel) return;
@@ -435,13 +445,40 @@ export default function PlacePanel(props: PlacePanelProps) {
 
       <section className="section">
         <div className="section-title">
-          <span>地点（{places.length}）</span>
+          <span>
+            地点（{hiddenCount > 0 ? `${visibleCount}/${places.length}` : places.length}）
+          </span>
           {!formOpen && (
             <button className="link-btn" onClick={startAdd} disabled={busy}>
               <PlusIcon size={14} /> 添加地点
             </button>
           )}
         </div>
+
+        {hiddenCount > 0 && (
+          <div className="visibility-bar">
+            <div className="visibility-info">
+              <EyeOffIcon size={15} />
+              <span>
+                已隐藏 {hiddenCount} 个地点，不参与规划与地图显示
+              </span>
+            </div>
+            <div className="visibility-actions">
+              <button className="btn btn-sm" onClick={onShowAllPlaces} disabled={busy}>
+                全部显示
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={onPlan}
+                disabled={busy || visibleCount === 0}
+                title="按当前显示的地点重新规划路线"
+              >
+                <TargetIcon size={14} />
+                重新规划
+              </button>
+            </div>
+          </div>
+        )}
 
         {formOpen && (
           <div className="place-form" ref={formRef}>
@@ -734,10 +771,11 @@ export default function PlacePanel(props: PlacePanelProps) {
         <div className="place-list">
           {places.map((p) => {
             const selected = p.id === selectedPlaceId;
+            const hidden = !isPlaceEnabled(p);
             return (
               <div
                 key={p.id}
-                className={`place-card${selected ? ' is-selected' : ''}`}
+                className={`place-card${selected ? ' is-selected' : ''}${hidden ? ' is-hidden' : ''}`}
                 onClick={() => onSelectPlace(selected ? null : p.id)}
               >
                 <div className="place-main">
@@ -745,6 +783,7 @@ export default function PlacePanel(props: PlacePanelProps) {
                     <MapPinIcon size={14} />
                     <span>{p.name}</span>
                     <em className={`tag${p.required ? '' : ' tag-muted'}`}>{p.required ? '必去' : '可选'}</em>
+                    {hidden && <em className="tag tag-hidden">已隐藏</em>}
                   </div>
                   {p.address && <div className="place-addr">{p.address}</div>}
                   <div className="place-chips">
@@ -760,6 +799,19 @@ export default function PlacePanel(props: PlacePanelProps) {
                   </div>
                 </div>
                 <div className="place-actions">
+                  <button
+                    className={`icon-btn vis-btn${hidden ? ' is-off' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTogglePlace(p.id);
+                    }}
+                    disabled={busy}
+                    aria-label={hidden ? `显示 ${p.name}` : `隐藏 ${p.name}`}
+                    aria-pressed={!hidden}
+                    title={hidden ? '显示（参与规划与地图显示）' : '隐藏（不参与规划与地图显示）'}
+                  >
+                    {hidden ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
+                  </button>
                   <button
                     className="icon-btn"
                     onClick={(e) => {
@@ -795,7 +847,7 @@ export default function PlacePanel(props: PlacePanelProps) {
         <button
           className="btn btn-primary btn-block"
           onClick={onPlan}
-          disabled={busy || places.length === 0}
+          disabled={busy || visibleCount === 0}
         >
           <TargetIcon size={16} />
           {busy ? '正在规划…' : hasPlan ? '重新规划全部地点' : '开始规划'}

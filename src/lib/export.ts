@@ -55,6 +55,7 @@ function normalizePlace(raw: any): Place | null {
     earliestMin: earliest != null && isNum(earliest) ? earliest : null,
     latestMin: latest != null && isNum(latest) ? latest : null,
     required: raw.required !== false,
+    enabled: raw.enabled !== false,
     note: raw.note ? String(raw.note) : undefined,
   };
 }

@@ -3312,3 +3312,79 @@ select {
     font-size: 12px;
   }
 }
+
+/* ---------- 地点显示 / 隐藏快捷控制 ---------- */
+.visibility-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(10, 132, 255, 0.18);
+}
+.visibility-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.visibility-info svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.visibility-actions {
+  display: flex;
+  gap: 6px;
+}
+.visibility-actions .btn {
+  flex: 1;
+  min-height: 34px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.visibility-actions .btn-primary {
+  flex: 1.25;
+}
+.place-card.is-hidden {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.place-card.is-hidden .place-main {
+  opacity: 0.55;
+}
+.place-card.is-hidden:hover {
+  background: var(--card);
+}
+.place-card.is-hidden.is-selected {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.tag-hidden {
+  background: var(--input-bg);
+  color: var(--muted);
+}
+.icon-btn.vis-btn.is-off {
+  color: var(--muted);
+  background: var(--card);
+}
+.icon-btn.vis-btn.is-off:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 900px) {
+  .visibility-actions .btn {
+    min-height: 40px;
+  }
+  .place-actions {
+    gap: 0;
+  }
+  .place-actions .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+}

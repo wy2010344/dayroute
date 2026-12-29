@@ -24,6 +24,8 @@ export interface Place extends LatLng {
   latestMin: number | null;
   /** 必去 / 可选 */
   required: boolean;
+  /** 是否显示并参与规划；false 表示已隐藏（保留在地点列表，不参与规划、不显示在地图） */
+  enabled?: boolean;
   note?: string;
 }
 
