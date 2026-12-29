@@ -320,7 +320,7 @@ export class TencentMapAdapter implements MapAdapter {
   private redraw(): void {
     const data = this.data;
     if (!data || !this.map || !this.TMap || !this.polylineLayer || !this.markerLayer) return;
-    const { places, plan, selectedPlaceId, hotel, mode, myLocation } = data;
+    const { places, plan, selectedPlaceId, hotel, mode, myLocation, draftPoint } = data;
     const TMap = this.TMap;
 
     const polyStyles: Record<string, any> = {};
@@ -390,6 +390,10 @@ export class TencentMapAdapter implements MapAdapter {
 
     if (myLocation) {
       addMarker('__me__', myLocation, '我', '#007aff', {});
+    }
+
+    if (draftPoint) {
+      addMarker('__draft__', draftPoint, '+', '#0a84ff', { selected: true });
     }
 
     this.markerLayer.setStyles(markerStyles);

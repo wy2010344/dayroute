@@ -218,7 +218,7 @@ export class SvgMapAdapter implements MapAdapter {
     this.renderGrid();
 
     const data = this.data;
-    if (!data || (!data.places.length && !data.plan && !data.myLocation)) {
+    if (!data || (!data.places.length && !data.plan && !data.myLocation && !data.draftPoint)) {
       this.emptyEl.style.display = 'flex';
       return;
     }
@@ -226,7 +226,7 @@ export class SvgMapAdapter implements MapAdapter {
     const routesG = this.routesG!;
     const markersG = this.markersG!;
 
-    const { places, plan, mode, selectedPlaceId, hotel, myLocation } = data;
+    const { places, plan, mode, selectedPlaceId, hotel, myLocation, draftPoint } = data;
 
     if (plan) {
       plan.days.forEach((day, d) => {
@@ -359,6 +359,54 @@ export class SvgMapAdapter implements MapAdapter {
         ev.stopPropagation();
         this.callbacks.onSelectPlace(info.place.id);
       });
+      markersG.appendChild(g);
+    }
+
+    if (draftPoint) {
+      const [dx, dy] = this.project(draftPoint);
+      const g = svgEl('g', {
+        transform: `translate(${dx} ${dy}) scale(${scale})`,
+        class: 'svg-marker is-draft',
+      });
+      const ping = svgEl('circle', {
+        r: 22,
+        fill: 'none',
+        stroke: '#0a84ff',
+        'stroke-width': 3,
+        'stroke-opacity': 0.65,
+      });
+      ping.appendChild(
+        svgEl('animate', { attributeName: 'r', values: '22;46', dur: '1.6s', repeatCount: 'indefinite' }),
+      );
+      ping.appendChild(
+        svgEl('animate', {
+          attributeName: 'stroke-opacity',
+          values: '0.65;0',
+          dur: '1.6s',
+          repeatCount: 'indefinite',
+        }),
+      );
+      g.appendChild(ping);
+      g.appendChild(svgEl('circle', { r: 21, fill: '#0a84ff', stroke: '#ffffff', 'stroke-width': 3.5 }));
+      const plus = svgEl('text', {
+        'text-anchor': 'middle',
+        dy: '0.35em',
+        fill: '#ffffff',
+        'font-size': 23,
+        'font-weight': 700,
+        'font-family': "-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'PingFang SC', sans-serif",
+      });
+      plus.textContent = '+';
+      g.appendChild(plus);
+      const lbl = svgEl('text', {
+        y: 52,
+        'text-anchor': 'middle',
+        class: 'svg-marker-label',
+        'font-size': 16,
+        'font-weight': 600,
+      });
+      lbl.textContent = draftPoint.label || '新地点';
+      g.appendChild(lbl);
       markersG.appendChild(g);
     }
   }

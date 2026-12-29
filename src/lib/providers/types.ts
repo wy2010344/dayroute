@@ -17,6 +17,12 @@ export interface MapCallbacks {
   onPickPoint(point: LatLng): void;
 }
 
+export interface DraftPoint {
+  lng: number;
+  lat: number;
+  label?: string;
+}
+
 export interface MapUpdateData {
   places: Place[];
   plan: PlanResult | null;
@@ -25,6 +31,8 @@ export interface MapUpdateData {
   hotel: { name: string; lng: number; lat: number } | null;
   mode: TravelMode;
   myLocation: LatLng | null;
+  /** 正在添加/编辑地点的坐标预览（地图上显示临时标记） */
+  draftPoint?: DraftPoint | null;
 }
 
 export interface MapAdapter {

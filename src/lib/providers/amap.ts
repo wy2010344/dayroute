@@ -262,7 +262,7 @@ export class AmapMapAdapter implements MapAdapter {
   private redraw(): void {
     const data = this.data;
     if (!data || !this.map || !this.AMap) return;
-    const { places, plan, selectedPlaceId, hotel, mode, myLocation } = data;
+    const { places, plan, selectedPlaceId, hotel, mode, myLocation, draftPoint } = data;
     const AMap = this.AMap;
     const map = this.map;
     this.clearOverlays();
@@ -348,6 +348,21 @@ export class AmapMapAdapter implements MapAdapter {
         content: el,
         anchor: 'center',
         zIndex: 260,
+      });
+      map.add(marker);
+      this.overlays.push(marker);
+    }
+
+    if (draftPoint) {
+      const el = document.createElement('div');
+      el.className = 'map-pin is-draft';
+      el.textContent = '+';
+      el.title = draftPoint.label || '新地点';
+      const marker = new AMap.Marker({
+        position: [draftPoint.lng, draftPoint.lat],
+        content: el,
+        anchor: 'center',
+        zIndex: 320,
       });
       map.add(marker);
       this.overlays.push(marker);

@@ -296,7 +296,7 @@ export class BaiduMapAdapter implements MapAdapter {
   private redraw(): void {
     const data = this.data;
     if (!data || !this.map || !this.B) return;
-    const { places, plan, selectedPlaceId, hotel, mode, myLocation } = data;
+    const { places, plan, selectedPlaceId, hotel, mode, myLocation, draftPoint } = data;
     const B = this.B;
     const map = this.map;
     this.clearOverlays();
@@ -343,6 +343,12 @@ export class BaiduMapAdapter implements MapAdapter {
 
     if (myLocation) {
       const label = this.makeLabel('我', myLocation, '#007aff', false);
+      map.addOverlay(label);
+      this.overlays.push(label);
+    }
+
+    if (draftPoint) {
+      const label = this.makeLabel('+', draftPoint, '#0a84ff', true);
       map.addOverlay(label);
       this.overlays.push(label);
     }
