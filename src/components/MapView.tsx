@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LatLng, Place, PlanResult, ProviderConfig, ProviderId, Theme, TravelMode } from '../types';
 import { createMapAdapter, type MapAdapter } from '../lib/providers';
-import type { MapUpdateData } from '../lib/providers/types';
+import type { DraftPoint, MapUpdateData } from '../lib/providers/types';
 import { InfoIcon, LocateIcon, MapPinIcon } from './Icons';
 
 interface MapViewProps {
@@ -19,8 +19,10 @@ interface MapViewProps {
   locating: boolean;
   /** 变化时触发地图自适应视野 */
   fitToken: number;
+  draftPoint: DraftPoint | null;
   onSelectPlace: (id: string) => void;
   onPickPoint: (p: LatLng) => void;
+  onCancelPick: () => void;
   onLocate: () => void;
   onFallback: () => void;
   onOpenSettings: () => void;
@@ -41,8 +43,10 @@ export default function MapView(props: MapViewProps) {
     locateToken,
     locating,
     fitToken,
+    draftPoint,
     onSelectPlace,
     onPickPoint,
+    onCancelPick,
     onLocate,
     onFallback,
     onOpenSettings,
@@ -61,8 +65,9 @@ export default function MapView(props: MapViewProps) {
     hotel,
     mode,
     myLocation,
+    draftPoint,
   });
-  dataRef.current = { places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation };
+  dataRef.current = { places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation, draftPoint };
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,7 +124,7 @@ export default function MapView(props: MapViewProps) {
   // 数据变化时重绘
   useEffect(() => {
     if (ready > 0) adapterRef.current?.update(dataRef.current);
-  }, [places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation, ready]);
+  }, [places, plan, selectedPlaceId, pickMode, hotel, mode, myLocation, draftPoint, ready]);
 
   // 主题切换
   useEffect(() => {
@@ -141,13 +146,17 @@ export default function MapView(props: MapViewProps) {
   }, [locateToken, ready]);
 
   return (
-    <div className="map-view">
+    <div className={`map-view${pickMode ? ' is-picking' : ''}`}>
       <div ref={hostRef} className="map-host" />
       {loading && !error && <div className="map-loading">正在加载地图…</div>}
       {pickMode && !error && (
         <div className="map-pick-hint">
+          <span className="map-pick-dot" />
           <MapPinIcon size={15} />
-          点击地图选择坐标
+          <span>点击地图任意位置选点</span>
+          <button type="button" className="map-pick-cancel" onClick={onCancelPick}>
+            取消
+          </button>
         </div>
       )}
       {!error && (

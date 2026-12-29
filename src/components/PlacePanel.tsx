@@ -7,6 +7,7 @@ import {
   CalendarIcon,
   CheckIcon,
   ClockIcon,
+  CloseIcon,
   EditIcon,
   LocateIcon,
   MapPinIcon,
@@ -34,6 +35,7 @@ interface PlacePanelProps {
   onDeletePlace: (id: string) => void;
   onSelectPlace: (id: string | null) => void;
   onPickModeChange: (on: boolean) => void;
+  onDraftPointChange: (p: { lng: number; lat: number; label?: string } | null) => void;
   onPickConsumed: () => void;
   onLocate: () => Promise<LatLng | null>;
   onPlan: () => void;
@@ -85,6 +87,7 @@ export default function PlacePanel(props: PlacePanelProps) {
     onDeletePlace,
     onSelectPlace,
     onPickModeChange,
+    onDraftPointChange,
     onPickConsumed,
     onLocate,
     onPlan,
@@ -101,6 +104,27 @@ export default function PlacePanel(props: PlacePanelProps) {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement | null>(null);
+
+  const draftLng = Number(form.lng);
+  const draftLat = Number(form.lat);
+  const draftValid =
+    form.lng.trim() !== '' &&
+    form.lat.trim() !== '' &&
+    isFinite(draftLng) &&
+    isFinite(draftLat) &&
+    draftLng >= -180 &&
+    draftLng <= 180 &&
+    draftLat >= -90 &&
+    draftLat <= 90;
+
+  // 表单中的坐标实时同步到地图，显示临时选点标记
+  useEffect(() => {
+    if (!formOpen || !draftValid) {
+      onDraftPointChange(null);
+      return;
+    }
+    onDraftPointChange({ lng: draftLng, lat: draftLat, label: editingId ? '修改位置' : '新地点' });
+  }, [formOpen, draftValid, draftLng, draftLat, editingId, onDraftPointChange]);
 
   // 地图选点回填
   useEffect(() => {
@@ -421,47 +445,72 @@ export default function PlacePanel(props: PlacePanelProps) {
 
         {formOpen && (
           <div className="place-form" ref={formRef}>
-            <div className="search-row">
-              <div className="search-input">
-                <SearchIcon size={15} />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  placeholder={providerId === 'offline' ? '离线模式请手动填写或地图选点' : '搜索地点 / 地址'}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void doSearch();
-                    }
-                  }}
-                  disabled={busy || searching}
-                />
+            <div className="place-form-head">
+              <div>
+                <strong>{editingId ? '编辑地点' : '添加新地点'}</strong>
+                <span>{editingId ? '修改后记得保存' : '搜索、地图选点或手动填写坐标'}</span>
               </div>
               <button
-                className="btn btn-sm"
-                onClick={() => void doSearch()}
-                disabled={busy || searching || !searchQuery.trim()}
+                type="button"
+                className="icon-btn place-form-close"
+                onClick={resetForm}
+                disabled={busy}
+                title="关闭表单"
+                aria-label="关闭表单"
               >
-                {searching ? '搜索中…' : '搜索'}
+                <CloseIcon size={15} />
               </button>
             </div>
-            {searchError && <p className="hint warn">{searchError}</p>}
-            {searchResults.length > 0 && (
-              <div className="search-results">
-                {searchResults.map((r, i) => (
-                  <button key={i} className="search-result" onClick={() => applySearchResult(r)}>
-                    <MapPinIcon size={14} />
-                    <span>
-                      <strong>{r.name}</strong>
-                      {r.address && <em>{r.address}</em>}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
 
-            <div className="form-grid">
+            <div className="form-block">
+              <div className="form-block-title">
+                <SearchIcon size={14} /> 搜索地点
+              </div>
+              <div className="search-row">
+                <div className="search-input">
+                  <SearchIcon size={15} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    placeholder={providerId === 'offline' ? '离线模式请手动填写或地图选点' : '搜索地点 / 地址'}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void doSearch();
+                      }
+                    }}
+                    disabled={busy || searching}
+                  />
+                </div>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => void doSearch()}
+                  disabled={busy || searching || !searchQuery.trim()}
+                >
+                  {searching ? '搜索中…' : '搜索'}
+                </button>
+              </div>
+              {searchError && <p className="hint warn">{searchError}</p>}
+              {searchResults.length > 0 && (
+                <div className="search-results">
+                  {searchResults.map((r, i) => (
+                    <button key={i} className="search-result" onClick={() => applySearchResult(r)}>
+                      <MapPinIcon size={14} />
+                      <span>
+                        <strong>{r.name}</strong>
+                        {r.address && <em>{r.address}</em>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="form-block">
+              <div className="form-block-title">
+                <MapPinIcon size={14} /> 基本信息
+              </div>
               <label className="field">
                 <span className="field-label">名称 *</span>
                 <input
@@ -482,46 +531,74 @@ export default function PlacePanel(props: PlacePanelProps) {
                   disabled={busy}
                 />
               </label>
-              <div className="field">
-                <span className="field-label">坐标（GCJ-02）</span>
-                <div className="inline-two with-btn">
+            </div>
+
+            <div className={`form-block pick-block${pickMode ? ' is-picking' : ''}`}>
+              <div className="form-block-title">
+                <LocateIcon size={14} /> 位置
+              </div>
+              <div className="pick-actions">
+                <button
+                  type="button"
+                  className={`pick-btn${pickMode ? ' is-active' : ''}`}
+                  onClick={() => onPickModeChange(!pickMode)}
+                  disabled={busy}
+                >
+                  <MapPinIcon size={17} />
+                  <span>
+                    <strong>{pickMode ? '请点击地图…' : '在地图上选点'}</strong>
+                    <em>{pickMode ? '点击地图任意位置，Esc 取消' : '直观点选，地图实时预览'}</em>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="pick-btn"
+                  onClick={() => void fillWithMyLocation()}
+                  disabled={busy || locating}
+                >
+                  <TargetIcon size={17} />
+                  <span>
+                    <strong>{locating ? '定位中…' : '使用当前位置'}</strong>
+                    <em>一键填入我的坐标</em>
+                  </span>
+                </button>
+              </div>
+              <div className="coords-row">
+                <label className="field">
+                  <span className="field-label">经度</span>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={form.lng}
-                    placeholder="经度"
+                    placeholder="120.000000"
                     onChange={(e) => patchForm({ lng: e.target.value })}
                     disabled={busy}
                   />
+                </label>
+                <label className="field">
+                  <span className="field-label">纬度</span>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={form.lat}
-                    placeholder="纬度"
+                    placeholder="30.000000"
                     onChange={(e) => patchForm({ lat: e.target.value })}
                     disabled={busy}
                   />
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => void fillWithMyLocation()}
-                    disabled={busy || locating}
-                    title="使用当前位置填充坐标"
-                  >
-                    <TargetIcon size={14} />
-                    {locating ? '定位中' : '定位'}
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm${pickMode ? ' is-active' : ''}`}
-                    onClick={() => onPickModeChange(!pickMode)}
-                    disabled={busy}
-                    title="点击地图选择坐标"
-                  >
-                    <LocateIcon size={14} />
-                    {pickMode ? '选点中' : '选点'}
-                  </button>
+                </label>
+              </div>
+              {draftValid ? (
+                <div className="coords-status is-ok">
+                  <CheckIcon size={13} /> 已选位置 · {draftLng.toFixed(4)}, {draftLat.toFixed(4)}
                 </div>
+              ) : (
+                <div className="coords-status">尚未选择位置，可地图选点、搜索或输入坐标</div>
+              )}
+            </div>
+
+            <div className="form-block">
+              <div className="form-block-title">
+                <ClockIcon size={14} /> 到访安排
               </div>
               <div className="form-grid two">
                 <label className="field">
@@ -578,13 +655,52 @@ export default function PlacePanel(props: PlacePanelProps) {
                   />
                 </label>
               </div>
+              <div className="time-presets">
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => patchForm({ earliest: '', latest: '' })}
+                  disabled={busy}
+                >
+                  不限时间
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => patchForm({ earliest: '09:00', latest: '12:00' })}
+                  disabled={busy}
+                >
+                  上午 9–12 点
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => patchForm({ earliest: '13:00', latest: '18:00' })}
+                  disabled={busy}
+                >
+                  下午 1–6 点
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => patchForm({ latest: '17:00' })}
+                  disabled={busy}
+                >
+                  17 点前到
+                </button>
+              </div>
               <p className="hint">时间窗留空表示不限；早于「最早到达」到达会自动等待。</p>
+            </div>
+
+            <div className="form-block">
+              <div className="form-block-title">
+                <EditIcon size={14} /> 备注
+              </div>
               <label className="field">
-                <span className="field-label">备注（可选）</span>
                 <input
                   type="text"
                   value={form.note}
-                  placeholder="门票、预约信息等"
+                  placeholder="门票、预约信息等（可选）"
                   onChange={(e) => patchForm({ note: e.target.value })}
                   disabled={busy}
                 />
@@ -594,7 +710,7 @@ export default function PlacePanel(props: PlacePanelProps) {
             {formError && <p className="form-error">{formError}</p>}
 
             <div className="form-actions">
-              <button className="btn btn-primary" onClick={submitForm} disabled={busy}>
+              <button className="btn btn-primary form-submit" onClick={submitForm} disabled={busy}>
                 <CheckIcon size={15} />
                 {editingId ? '保存修改' : '添加到行程'}
               </button>

@@ -104,6 +104,7 @@ export default function App() {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState(false);
   const [pickedPoint, setPickedPoint] = useState<{ lng: number; lat: number; token: number } | null>(null);
+  const [draftPoint, setDraftPoint] = useState<{ lng: number; lat: number; label?: string } | null>(null);
   const [modal, setModal] = useState<'settings' | 'replan' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<{ label: string; done: number; total: number } | null>(null);
@@ -304,8 +305,31 @@ export default function App() {
   const handlePickPoint = useCallback((p: LatLng) => {
     if (!pickMode) return;
     setPickedPoint({ lng: p.lng, lat: p.lat, token: Date.now() });
+    setDraftPoint({ lng: p.lng, lat: p.lat, label: '新地点' });
     setPickMode(false);
+    // 移动端选点后自动把抽屉拉回半屏，展示已回填的表单
+    if (window.innerWidth < 900) {
+      setSheetFull(false);
+      setPanelOpen(true);
+    }
   }, [pickMode]);
+
+  const cancelPick = useCallback(() => {
+    setPickMode(false);
+    if (window.innerWidth < 900) {
+      setSheetFull(false);
+      setPanelOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pickMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelPick();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pickMode, cancelPick]);
 
   const runPlan = useCallback(async () => {
     if (busyRef.current) return;
@@ -916,8 +940,16 @@ export default function App() {
               onSelectPlace={setSelectedPlaceId}
               onPickModeChange={(on) => {
                 setPickMode(on);
-                if (on) setTab('places');
+                if (on) {
+                  setTab('places');
+                  // 移动端开始选点时先收起抽屉，让地图完整露出
+                  if (window.innerWidth < 900) {
+                    setSheetFull(false);
+                    setPanelOpen(false);
+                  }
+                }
               }}
+              onDraftPointChange={setDraftPoint}
               onPickConsumed={() => setPickedPoint(null)}
               onLocate={() => locate(true)}
               onPlan={() => void runPlan()}
@@ -973,8 +1005,10 @@ export default function App() {
             locateToken={locateToken}
             locating={locating}
             fitToken={fitToken}
+            draftPoint={draftPoint}
             onSelectPlace={setSelectedPlaceId}
             onPickPoint={handlePickPoint}
+            onCancelPick={cancelPick}
             onLocate={() => void locate()}
             onFallback={handleFallbackOffline}
             onOpenSettings={() => setModal('settings')}
