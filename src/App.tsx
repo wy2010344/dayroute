@@ -29,6 +29,7 @@ import {
   STATE_KEY_V2,
 } from './lib/tasks';
 import { todayISO } from './lib/time';
+import { isPlaceEnabled, visiblePlaces } from './lib/places';
 import MapView from './components/MapView';
 import PlacePanel from './components/PlacePanel';
 import PlanPanel from './components/PlanPanel';
@@ -290,6 +291,43 @@ export default function App() {
     [notifyPlanCleared, updateActiveTask],
   );
 
+  const handleTogglePlace = useCallback(
+    (id: string) => {
+      const active = getActiveTask(stateRef.current);
+      const target = active.places.find((p) => p.id === id);
+      if (!target) return;
+      const willEnable = !isPlaceEnabled(target);
+      notifyPlanCleared();
+      updateActiveTask((t) => ({
+        ...t,
+        places: t.places.map((p) => (p.id === id ? { ...p, enabled: willEnable } : p)),
+        plan: null,
+      }));
+      if (!willEnable) setSelectedPlaceId((cur) => (cur === id ? null : cur));
+      setFitToken((n) => n + 1);
+      setNotice({
+        kind: 'info',
+        text: willEnable
+          ? `已显示「${target.name}」，参与规划`
+          : `已隐藏「${target.name}」，不参与规划与地图显示`,
+      });
+    },
+    [notifyPlanCleared, updateActiveTask],
+  );
+
+  const handleShowAllPlaces = useCallback(() => {
+    const active = getActiveTask(stateRef.current);
+    if (!active.places.some((p) => !isPlaceEnabled(p))) return;
+    notifyPlanCleared();
+    updateActiveTask((t) => ({
+      ...t,
+      places: t.places.map((p) => ({ ...p, enabled: true })),
+      plan: null,
+    }));
+    setFitToken((n) => n + 1);
+    setNotice({ kind: 'info', text: '已显示全部地点' });
+  }, [notifyPlanCleared, updateActiveTask]);
+
   const handleLoadSample = useCallback(() => {
     updateActiveTask((t) => ({
       ...t,
@@ -335,8 +373,13 @@ export default function App() {
     if (busyRef.current) return;
     const s = stateRef.current;
     const t = getActiveTask(s);
+    const activePlaces = visiblePlaces(t.places);
     if (!t.places.length) {
       setNotice({ kind: 'error', text: '请先添加至少一个地点' });
+      return;
+    }
+    if (!activePlaces.length) {
+      setNotice({ kind: 'error', text: '所有地点都已被隐藏，请至少显示一个地点后再规划' });
       return;
     }
     if (t.settings.dayEndMin <= t.settings.dayStartMin) {
@@ -350,7 +393,7 @@ export default function App() {
     try {
       const service = createGeoService(s.providerId, s.providerConfig);
       const hotel = t.settings.hotel;
-      const points: LatLng[] = t.places.map((p) => ({ lng: p.lng, lat: p.lat }));
+      const points: LatLng[] = activePlaces.map((p) => ({ lng: p.lng, lat: p.lat }));
       if (hotel) points.push({ lng: hotel.lng, lat: hotel.lat });
 
       const { travel, failed } = await buildTravelMatrix({
@@ -372,7 +415,7 @@ export default function App() {
         end: hotel ? { lng: hotel.lng, lat: hotel.lat } : null,
       }));
       const out = solveRoutes({
-        places: t.places,
+        places: activePlaces,
         days: daySpecs,
         mode: t.settings.mode,
         travel,
@@ -937,6 +980,8 @@ export default function App() {
               onAddPlace={handleAddPlace}
               onUpdatePlace={handleUpdatePlace}
               onDeletePlace={handleDeletePlace}
+              onTogglePlace={handleTogglePlace}
+              onShowAllPlaces={handleShowAllPlaces}
               onSelectPlace={setSelectedPlaceId}
               onPickModeChange={(on) => {
                 setPickMode(on);
@@ -995,7 +1040,7 @@ export default function App() {
             providerId={state.providerId}
             config={state.providerConfig}
             theme={state.theme}
-            places={task.places}
+            places={visiblePlaces(task.places)}
             plan={task.plan}
             selectedPlaceId={selectedPlaceId}
             pickMode={pickMode}

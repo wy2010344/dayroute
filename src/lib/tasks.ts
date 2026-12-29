@@ -65,9 +65,11 @@ export function nextTaskName(tasks: PlanTask[]): string {
 function normalizeTask(raw: any, index: number, now: number): PlanTask | null {
   if (!raw || typeof raw !== 'object') return null;
   const places = Array.isArray(raw.places)
-    ? raw.places.filter(
-        (p: any) => p && typeof p === 'object' && isFinite(Number(p.lng)) && isFinite(Number(p.lat)),
-      )
+    ? raw.places
+        .filter(
+          (p: any) => p && typeof p === 'object' && isFinite(Number(p.lng)) && isFinite(Number(p.lat)),
+        )
+        .map((p: any) => ({ ...p, enabled: p.enabled !== false }))
     : [];
   const base = defaultSettings();
   const s = asObject(raw.settings);

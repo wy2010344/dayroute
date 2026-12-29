@@ -2,6 +2,7 @@
 
 import type { DayPlan, LatLng, Place, PlanResult, PlanSettings, StopVisit } from '../types';
 import type { DaySpec, SolveOutput } from './solver';
+import { isPlaceEnabled } from './places';
 
 export interface ReplanOptions {
   /** 0-based 起始天 */
@@ -105,7 +106,7 @@ export function prepareReplan(
     historyDays.push(trimDay(old, (s) => s.status !== 'pending', settings));
   }
 
-  const remainingPlaces = places.filter((p) => remainingIds.has(p.id));
+  const remainingPlaces = places.filter((p) => remainingIds.has(p.id) && isPlaceEnabled(p));
   const autoLoc = autoCurrentLocation(plan, places, settings);
   const currentLocation = opts.currentLocation === undefined ? autoLoc : opts.currentLocation;
   const hotel = settings.hotel ? { lng: settings.hotel.lng, lat: settings.hotel.lat } : null;
