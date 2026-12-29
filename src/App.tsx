@@ -125,6 +125,8 @@ export default function App() {
   });
   const [sheetFull, setSheetFull] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const sheetDrag = useRef<{ pointerId: number; startY: number; dy: number; moved: boolean } | null>(null);
   const sheetDragMoved = useRef(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
@@ -152,6 +154,18 @@ export default function App() {
       /* ignore */
     }
   }, [taskRailOpen]);
+
+  // 同步桌面浮动面板宽度，供地图悬浮按钮定位
+  useEffect(() => {
+    const shell = shellRef.current;
+    const ws = workspaceRef.current;
+    if (!shell || !ws) return;
+    const apply = () => ws.style.setProperty('--shell-w', `${Math.round(shell.getBoundingClientRect().width)}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(shell);
+    return () => ro.disconnect();
+  }, []);
 
   // 主题色
   useEffect(() => {
@@ -746,7 +760,8 @@ export default function App() {
         </div>
       </header>
 
-      <div className="workspace">
+      <div className="workspace" ref={workspaceRef}>
+        <div className="desk-shell" ref={shellRef}>
         <aside className={`task-rail${taskRailOpen ? '' : ' is-closed'}`} aria-label="规划任务列表">
           {taskRailOpen ? (
             <TaskListPanel
@@ -925,6 +940,7 @@ export default function App() {
             />
           )}
         </aside>
+        </div>
 
         <main className="map-pane">
           {!panelOpen && (
